@@ -1,0 +1,255 @@
+.ondo-workspace {
+  --settings-ink: #1c2924;
+  --settings-muted: #52635a;
+  --settings-border: #dde4db;
+  --settings-forest: #163c32;
+  box-sizing: border-box;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(100%, 560px);
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(20px, 5vw, 36px);
+  border: 0;
+  background: #f9faf5;
+  box-shadow: -16px 0 55px rgb(22 60 50 / 12%);
+  color: var(--settings-ink);
+}
+
+.ondo-workspace::backdrop {
+  background: rgb(17 33 26 / 40%);
+}
+
+.ondo-workspace *, .ondo-workspace *::before, .ondo-workspace *::after {
+  box-sizing: border-box;
+}
+
+.ondo-workspace [hidden] {
+  display: none !important;
+}
+
+.ondo-workspace-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.ondo-workspace-header h2 {
+  margin: 0;
+  font-size: clamp(23px, 5vw, 30px);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+}
+
+.ondo-workspace-hint {
+  margin: 7px 0 0;
+  color: var(--settings-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ondo-workspace-hint:empty {
+  display: none;
+}
+
+.ondo-workspace-controls {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.ondo-workspace-section {
+  display: grid;
+  gap: 10px;
+  padding: clamp(15px, 4vw, 20px);
+  background: #fff;
+  border: 1px solid var(--settings-border);
+  border-radius: 17px;
+  min-width: 0;
+}
+
+.ondo-workspace-section h3 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -.015em;
+}
+
+.ondo-workspace-section > .ondo-workspace-hint {
+  margin-top: 0;
+}
+
+.ondo-workspace-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: end;
+  gap: 8px;
+  margin: 0;
+}
+
+.ondo-workspace-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.ondo-workspace-field input {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--settings-border);
+  border-radius: 9px;
+  padding: 9px 10px;
+  background: #fafbf8;
+  color: var(--settings-ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.ondo-workspace-field input:read-only {
+  color: var(--settings-muted);
+}
+
+.ondo-workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.ondo-workspace-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--settings-border);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--settings-forest);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 680;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.ondo-workspace-button[data-variant="quiet"] {
+  border-color: transparent;
+  background: transparent;
+}
+
+.ondo-workspace-button[data-variant="primary"] {
+  background: var(--settings-forest);
+  border-color: var(--settings-forest);
+  color: #fff;
+  box-shadow: none;
+}
+
+.ondo-workspace-button[data-variant="danger"] {
+  color: #8d392c;
+  border-color: #e6c6bd;
+}
+
+.ondo-workspace-button:not(:disabled):hover {
+  background: #edf3e6;
+}
+
+.ondo-workspace-button[data-variant="primary"]:not(:disabled):hover {
+  background: #245346;
+  transform: none;
+}
+
+.ondo-workspace-button:disabled {
+  color: #5a6860;
+  opacity: .63;
+  cursor: default;
+}
+
+.ondo-workspace :focus-visible {
+  outline: 2px solid #477043;
+  outline-offset: 3px;
+}
+
+.ondo-workspace-state, .ondo-workspace-role {
+  justify-self: start;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: #f2efe9;
+  color: #6a5942;
+  font-size: 12px;
+}
+
+.ondo-workspace-state[data-enabled="true"] {
+  background: #e9f1e2;
+  color: #285645;
+}
+
+.ondo-workspace-role {
+  white-space: nowrap;
+  background: #ecf1e8;
+  color: #40594a;
+}
+
+.ondo-workspace-confirm, .ondo-workspace-notice {
+  margin: 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: #f2f4ea;
+  color: var(--settings-forest);
+  font-size: 13px;
+}
+
+.ondo-workspace-notice {
+  margin-bottom: 12px;
+}
+
+.ondo-workspace-notice[data-kind="error"] {
+  background: #f9ece8;
+  color: #8d392c;
+}
+
+.ondo-workspace-confirm p {
+  margin: 0 0 7px;
+}
+
+.ondo-workspace-members {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ondo-workspace-members li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+  border-bottom: 1px solid var(--settings-border);
+  font-size: 13px;
+}
+
+.ondo-workspace-member-id {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 380px) {
+  .ondo-workspace-line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ondo-workspace-button {
+    justify-self: start;
+  }
+}

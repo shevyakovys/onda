@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f5f4ed">
+  <title>Оставить заявку — Ondo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f4ed;
+      --surface: #fffefa;
+      --forest: #183c31;
+      --ink: #172d24;
+      --muted: #526358;
+      --line: #c9d0c4;
+      --lime: #d7f575;
+      font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; min-height: 100svh; }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: wait; }
+    :focus-visible { outline: 3px solid #477648; outline-offset: 3px; }
+
+    .shell {
+      display: grid;
+      grid-template-columns: minmax(230px, .75fr) minmax(0, 1.25fr);
+      width: min(100% - 3rem, 1020px);
+      min-height: min(690px, 100svh - 5rem);
+      margin: clamp(24px, 5vh, 60px) auto;
+      background: var(--surface);
+      border: 1px solid #dedfd3;
+      border-radius: 30px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px #283d2b12;
+    }
+
+    .identity {
+      position: relative;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+      gap: 48px;
+      padding: clamp(28px, 4vw, 52px);
+      color: #f8fff4;
+      background: var(--forest);
+      overflow: hidden;
+    }
+
+    .wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 1.4rem;
+      font-weight: 750;
+      letter-spacing: -.08em;
+      line-height: 1;
+    }
+
+    .mark {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--lime);
+    }
+
+    .mark::before, .mark::after {
+      content: "";
+      position: absolute;
+      inset: 9px 5px;
+      border-block: 1.5px solid var(--forest);
+      border-radius: 50%;
+      transform: rotate(-24deg);
+    }
+
+    .mark::after {
+      inset: 11px 8px;
+      transform: rotate(26deg);
+    }
+
+    .recipient p { margin: 0 0 6px; color: #ccdfd0; font-size: .83rem; }
+    .recipient strong {
+      display: block;
+      max-width: 16ch;
+      font-size: clamp(1.5rem, 3.2vw, 2.85rem);
+      font-weight: 650;
+      letter-spacing: -.065em;
+      line-height: 1.04;
+      overflow-wrap: anywhere;
+    }
+
+    .wave {
+      position: absolute;
+      inset: auto -56% -24% auto;
+      width: 145%;
+      aspect-ratio: 1.25;
+      z-index: -1;
+      pointer-events: none;
+      border: 1px solid #b2d96e54;
+      border-radius: 49% 51% 42% 58%;
+      transform: rotate(-27deg);
+      box-shadow:
+        0 0 0 18px #98b75c15,
+        0 0 0 48px #98b75c15,
+        0 0 0 84px #98b75c13,
+        0 0 0 122px #98b75c0e;
+      background: radial-gradient(ellipse at 30% 10%, #91b45435, transparent 62%);
+    }
+
+    .content { min-width: 0; padding: clamp(30px, 6vw, 72px); }
+    .content h1, .content h2 {
+      margin: 0;
+      font-weight: 650;
+      letter-spacing: -.065em;
+      line-height: 1.03;
+      text-wrap: balance;
+    }
+
+    .content h1 { font-size: clamp(2.15rem, 5vw, 3.25rem); }
+    .content h2 { font-size: clamp(1.6rem, 4vw, 2.35rem); }
+    .intro, .state p { margin: 12px 0 0; color: var(--muted); }
+    .intro { max-width: 42ch; }
+    .state { margin-top: 30px; }
+    .state h2 { outline: none; }
+    .success-mark {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      margin-bottom: 20px;
+      border-radius: 14px;
+      color: var(--forest);
+      background: var(--lime);
+      font-size: 1.3rem;
+      font-weight: 750;
+    }
+
+    form { display: grid; gap: 16px; margin-top: 28px; }
+    .field { display: grid; gap: 6px; min-width: 0; }
+    label { font-size: .9rem; font-weight: 650; }
+    input, textarea {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 13px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    input::placeholder, textarea::placeholder { color: #64746a; }
+    textarea { min-height: 112px; resize: vertical; }
+    [aria-invalid="true"] { border-color: #9c412d; }
+
+    .trap {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .action {
+      width: fit-content;
+      min-height: 46px;
+      padding: 10px 19px;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      background: var(--lime);
+      color: #153528;
+      font-weight: 700;
+      transition: background .16s ease, box-shadow .16s ease;
+    }
+
+    .action:hover:not(:disabled) { background: #c6eb5b; }
+    .action:disabled { opacity: .7; }
+    .retry { margin-top: 18px; border-color: var(--line); background: transparent; }
+    .retry:hover:not(:disabled) { background: #e9eee1; }
+    .feedback { margin: 0; color: #7d3328; font-size: .9rem; }
+    .feedback:empty { display: none; }
+
+    @media (max-width: 680px) {
+      .shell {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(100% - 24px, 490px);
+        min-height: 0;
+        margin: 12px auto;
+        border-radius: 22px;
+      }
+
+      .identity { gap: 19px; padding: 22px 24px; }
+      .content { padding: 26px 24px 30px; }
+      .wave { inset: auto -29% -65% auto; width: 85%; }
+      .recipient strong { max-width: none; }
+      form .action { width: 100%; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .action { transition: none; }
+    }
+  </style>
+  <script defer src="./config.js"></script>
+  <script defer src="./vendor/supabase.js"></script>
+  <script defer src="./form.js"></script>
+</head>
+<body>
+  <main class="shell">
+    <aside class="identity" aria-label="Получатель заявки">
+      <div class="wordmark" aria-label="Ondo"><span class="mark" aria-hidden="true"></span>ondo</div>
+      <div class="recipient" id="recipient" hidden>
+        <p>Получатель заявки</p>
+        <strong id="workspace-name"></strong>
+      </div>
+      <div class="wave" aria-hidden="true"></div>
+    </aside>
+    <section class="content" aria-labelledby="page-title">
+      <h1 id="page-title">Оставить заявку</h1>
+      <p class="intro" id="intro" hidden>Опишите, чем вам помочь, и оставьте удобный контакт.</p>
+      <p class="state" id="loading" role="status">Открываем форму…</p>
+      <noscript><style>#loading { display: none; }</style><p>Чтобы открыть форму, включите JavaScript в браузере.</p></noscript>
+      <div class="state" id="unavailable" hidden>
+        <h2 tabindex="-1">Форма недоступна</h2>
+        <p id="unavailable-reason"></p>
+        <button class="action retry" id="retry" type="button" hidden>Повторить</button>
+      </div>
+      <form id="intake" hidden>
+        <div class="field">
+          <label for="name">Ваше имя</label>
+          <input id="name" name="name" autocomplete="name" maxlength="120" required>
+        </div>
+        <div class="field">
+          <label for="contact">Телефон, почта или мессенджер</label>
+          <input id="contact" name="contact" maxlength="240" required>
+        </div>
+        <div class="field">
+          <label for="request">Чем вам помочь?</label>
+          <textarea id="request" name="request" rows="4" maxlength="4000" required></textarea>
+        </div>
+        <div class="trap" aria-hidden="true">
+          <label for="website">Сайт</label>
+          <input id="website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+        <p class="feedback" id="feedback" role="alert"></p>
+        <button class="action" id="send" type="submit">Отправить заявку</button>
+      </form>
+      <div class="state" id="success" hidden>
+        <div class="success-mark" aria-hidden="true">✓</div>
+        <h2 tabindex="-1">Заявка отправлена</h2>
+        <p>Команда получила ваше обращение и сможет ответить по указанному контакту.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

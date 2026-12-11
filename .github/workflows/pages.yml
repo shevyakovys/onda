@@ -1,4 +1,4 @@
-name: Deploy Ondo prototype to GitHub Pages
+name: Deploy Ondo to GitHub Pages
 
 on:
   push:
@@ -26,10 +26,12 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Prepare app
+        run: bash scripts/build-static.sh
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: public
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
