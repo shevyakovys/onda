@@ -24,6 +24,23 @@ main{min-width:0}.topbar{height:68px;display:flex;align-items:center;justify-con
 @media(max-width:640px){.app{display:block}.sidebar{display:none}.topbar{height:58px;padding:0 16px}.content{padding:24px 14px 40px}.page-head{align-items:flex-start;flex-direction:column}.page-head h1{font-size:38px}.page-head .primary{width:100%;justify-content:center}.stats{gap:9px}.stat{padding:13px;min-height:110px}.stat-value{font-size:25px}.stat-label{font-size:10px}.stat-note{font-size:9px}.toolbar{padding:12px 12px 0;display:block}.queue-head{padding:17px 14px 0}.tabs{gap:5px;overflow:auto}.tab{white-space:nowrap;padding-left:8px;padding-right:8px}.tools{padding-top:10px}.search{flex:1}.search input{width:100%}.tools .select{max-width:125px}.tools .secondary{display:none}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.modal{padding:20px}.insight-rail{grid-template-columns:1fr}.content{overflow:hidden}.top-actions .icon-btn:first-child{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 </style>
+  <style>
+    @media(max-width:640px){
+      .lead-table{display:block;width:100%;min-width:0}
+      .lead-table thead{display:none}
+      .lead-table tbody{display:grid}
+      .lead-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:15px 14px;border-bottom:1px solid #eff1ed}
+      .lead-table tbody td{display:block;padding:0;border:0;min-width:0}
+      .lead-table tbody td:nth-child(1){grid-column:1;grid-row:1}
+      .lead-table tbody td:nth-child(2){grid-column:1/-1;grid-row:2;margin:8px 0;color:#58665d}
+      .lead-table tbody td:nth-child(3){grid-column:1;grid-row:3}
+      .lead-table tbody td:nth-child(4){grid-column:1;grid-row:4;margin-top:7px;font-size:10px}
+      .lead-table tbody td:nth-child(5){grid-column:2;grid-row:1;justify-self:end}
+      .lead-table tbody td:nth-child(6){grid-column:2;grid-row:3;justify-self:end}
+      .lead-table tbody td:nth-child(7){display:none}
+      .lead-table tbody tr:last-child{border-bottom:0}
+    }
+  </style>
 </head>
 <body>
   <div class="app">
