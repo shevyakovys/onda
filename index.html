@@ -152,6 +152,7 @@ main{min-width:0}.topbar{height:68px;display:flex;align-items:center;justify-con
     }
     document.getElementById("export").onclick=()=>{const csv=["Имя,Компания,Запрос,Канал,Ответственный,Статус,Сумма,Контакт",...leads.map(l=>[l.name,l.company,l.request,l.source,l.owner,statuses[l.status],l.amount,l.contact].map(v=>'"'+String(v||"").replace(/"/g,'""')+'"').join(","))].join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="ondo-zayavki.csv";a.click();URL.revokeObjectURL(a.href);toast("Экспорт готов")};
     document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal();closeDrawer()}});
+    document.getElementById("today-label").textContent=new Intl.DateTimeFormat("ru-RU",{weekday:"long",day:"numeric",month:"long"}).format(new Date());
     render();
   </script>
 </body>
