@@ -45,11 +45,11 @@
     <main>
       <header class="topbar"><div class="crumb">Рабочее место <span style="margin:0 8px">/</span> <b>Заявки</b></div><div class="top-actions"><button class="icon-btn" aria-label="Помощь">?</button><button class="icon-btn" aria-label="Уведомления">♧</button><div class="avatar" style="width:32px;height:32px">А</div></div></header>
       <section class="content">
-        <div class="page-head"><div><p class="eyebrow">Понедельник, 14 октября</p><h1>Заявки</h1><p class="page-sub">Все обращения клиентов — в одном потоке.</p></div><button class="primary" id="open-modal"><span style="font-size:18px">＋</span> Новая заявка</button></div>
+        <div class="page-head"><div><p class="eyebrow" id="today-label"></p><h1>Заявки</h1><p class="page-sub">Все обращения клиентов — в одном потоке.</p></div><button class="primary" id="open-modal"><span style="font-size:18px">＋</span> Новая заявка</button></div>
         <div class="stats">
           <div class="stat"><div class="stat-label">Новые заявки <span>↗</span></div><div class="stat-value" id="stat-new">3</div><div class="stat-note"><span class="trend">+2</span> за сегодня</div></div>
           <div class="stat"><div class="stat-label">В работе <span>◷</span></div><div class="stat-value" id="stat-work">4</div><div class="stat-note">Среднее время ответа — 12 мин</div></div>
-          <div class="stat"><div class="stat-label">Успешно закрыто <span>✓</span></div><div class="stat-value" id="stat-won">12</div><div class="stat-note"><span class="trend">+18%</span> к прошлой неделе</div></div>
+          <div class="stat"><div class="stat-label">Успешно закрыто <span>✓</span></div><div class="stat-value" id="stat-won">1</div><div class="stat-note">В текущем списке</div></div>
           <div class="stat"><div class="stat-label">Потенциальная сумма <span>₽</span></div><div class="stat-value" id="stat-sum">₽ 284 500</div><div class="stat-note">По активным заявкам</div></div>
         </div>
         <div class="toolbar">
@@ -59,7 +59,7 @@
             <button class="tab" data-filter="work">В работе <span id="count-work">4</span></button>
             <button class="tab" data-filter="won">Успешные <span id="count-won">1</span></button>
           </div>
-          <div class="tools"><div class="search"><input id="search" type="search" placeholder="Поиск по заявкам"></div><select class="select" id="source-filter"><option value="all">Все каналы</option><option value="Сайт">Сайт</option><option value="Телефон">Телефон</option><option value="Telegram">Telegram</option><option value="Почта">Почта</option></select><button class="secondary" id="export">Экспорт</button></div>
+          <div class="tools"><div class="search"><input id="search" type="search" placeholder="Поиск по заявкам"></div><select class="select" id="source-filter"><option value="all">Все каналы</option><option value="Сайт">Сайт</option><option value="Телефон">Телефон</option><option value="Telegram">Telegram</option><option value="Почта">Почта</option><option value="Другое">Другое</option></select><button class="secondary" id="export">Экспорт</button></div>
         </div>
         <div class="table-wrap"><table class="lead-table"><thead><tr><th>КЛИЕНТ</th><th>ЗАПРОС</th><th>КАНАЛ</th><th>ОТВЕТСТВЕННЫЙ</th><th>СТАТУС</th><th>СУММА</th><th>ДАТА</th></tr></thead><tbody id="lead-rows"></tbody></table><div class="empty" id="empty" hidden>Заявок не найдено. Попробуйте изменить фильтры.</div></div>
       </section>
@@ -75,8 +75,8 @@
       {id:4,name:"Денис Козлов",company:"Козлов и партнёры",request:"Обсудить обслуживание на год",source:"Почта",owner:"Михаил",status:"work",amount:48000,date:"Вчера, 17:20",contact:"denis@example.com"},
       {id:5,name:"Ольга Волкова",company:"Частный клиент",request:"Перенести запись на пятницу",source:"Телефон",owner:"Екатерина",status:"work",amount:0,date:"Вчера, 16:05",contact:"+7 925 000-71-32"},
       {id:6,name:"Павел Морозов",company:"«Мастерская 12»",request:"Запросить коммерческое предложение",source:"Сайт",owner:"Михаил",status:"work",amount:26500,date:"Вчера, 14:31",contact:"pavel@workshop12.ru"},
-      {id:7,name:"Елена Фёдорова",company:"Фёдорова Елена",request:"Повторный заказ",source:"Telegram",owner:"Александр",status:"work",amount:0,date:"14 окт, 12:14",contact:"@elenaf"},
-      {id:8,name:"Роман Беляев",company:"Беляев Роман",request:"Получить расчёт стоимости",source:"Сайт",owner:"Екатерина",status:"won",amount:25000,date:"14 окт, 11:02",contact:"+7 903 400-21-19"}
+      {id:7,name:"Елена Фёдорова",company:"Фёдорова Елена",request:"Повторный заказ",source:"Telegram",owner:"Александр",status:"work",amount:0,date:"На этой неделе, 12:14",contact:"@elenaf"},
+      {id:8,name:"Роман Беляев",company:"Беляев Роман",request:"Получить расчёт стоимости",source:"Сайт",owner:"Екатерина",status:"won",amount:25000,date:"На этой неделе, 11:02",contact:"+7 903 400-21-19"}
     ];
     const statuses={new:"Новая",work:"В работе",won:"Успешно",lost:"Закрыта"};
     let leads=JSON.parse(localStorage.getItem("ondo-leads")||"null")||starterLeads;
@@ -88,10 +88,10 @@
     function render(){
       const q=document.getElementById("search").value.toLowerCase(),src=document.getElementById("source-filter").value;
       const visible=leads.filter(l=>(activeFilter==="all"||l.status===activeFilter)&&(src==="all"||l.source===src)&&[l.name,l.company,l.request,l.contact].join(" ").toLowerCase().includes(q));
-      rows.innerHTML=visible.map(l=>'<tr data-id="'+l.id+'"><td><div class="lead-name">'+esc(l.name)+'</div><div class="lead-company">'+esc(l.company||"Частный клиент")+'</div></td><td>'+esc(l.request)+'</td><td><span class="source"><i class="source-dot '+sourceClass(l.source)+'"></i>'+esc(l.source)+'</span></td><td>'+esc(l.owner||"Не назначен")+'</td><td><span class="status status-'+l.status+'">'+statuses[l.status]+'</span></td><td class="amount">'+fmt(Number(l.amount))+'</td><td class="muted">'+esc(l.date)+'</td></tr>').join("");
+      rows.innerHTML=visible.map(l=>'<tr data-id="'+l.id+'" tabindex="0" aria-label="Открыть заявку: '+esc(l.name)+'"><td><div class="lead-name">'+esc(l.name)+'</div><div class="lead-company">'+esc(l.company||"Частный клиент")+'</div></td><td>'+esc(l.request)+'</td><td><span class="source"><i class="source-dot '+sourceClass(l.source)+'"></i>'+esc(l.source)+'</span></td><td>'+esc(l.owner||"Не назначен")+'</td><td><span class="status status-'+l.status+'">'+statuses[l.status]+'</span></td><td class="amount">'+fmt(Number(l.amount))+'</td><td class="muted">'+esc(l.date)+'</td></tr>').join("");
       empty.hidden=visible.length>0;
       const c=counts();document.getElementById("count-all").textContent=c.all;document.getElementById("count-new").textContent=c.new;document.getElementById("count-work").textContent=c.work;document.getElementById("count-won").textContent=c.won;document.getElementById("nav-count").textContent=c.new;
-      document.getElementById("stat-new").textContent=c.new;document.getElementById("stat-work").textContent=c.work;
+      document.getElementById("stat-new").textContent=c.new;document.getElementById("stat-work").textContent=c.work;document.getElementById("stat-won").textContent=c.won;
       const sum=leads.filter(x=>["new","work"].includes(x.status)).reduce((a,x)=>a+Number(x.amount||0),0);document.getElementById("stat-sum").textContent="₽ "+new Intl.NumberFormat("ru-RU").format(sum);
     }
     function sourceClass(s){return s==="Сайт"?"site":s==="Телефон"?"phone":s==="Telegram"?"tg":""}
@@ -108,7 +108,7 @@
     const drawer=document.getElementById("drawer"),dback=document.getElementById("drawer-backdrop");
     function closeDrawer(){drawer.classList.remove("open");dback.classList.remove("open");selected=null}
     dback.onclick=closeDrawer;
-    rows.addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(!tr)return;selected=Number(tr.dataset.id);showDetail()});
+    rows.addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(!tr)return;selected=Number(tr.dataset.id);showDetail()});\n    rows.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr[data-id]")){e.preventDefault();selected=Number(e.target.dataset.id);showDetail()}});
     function showDetail(){const l=leads.find(x=>x.id===selected);if(!l)return;drawer.innerHTML='<div style="display:flex;justify-content:space-between"><span class="eyebrow">Заявка №'+l.id+'</span><button class="close" id="drawer-close">×</button></div><span class="status status-'+l.status+'">'+statuses[l.status]+'</span><h2 class="detail-title">'+esc(l.name)+'</h2><div class="detail-company">'+esc(l.company||"Частный клиент")+'</div><div class="detail-section" style="margin-top:22px"><div class="detail-label">Запрос клиента</div><div class="detail-value">'+esc(l.request)+'</div></div><div class="detail-section"><div class="detail-label">Контакт</div><div class="detail-value">'+esc(l.contact||"Не указан")+'</div></div><div class="detail-section"><div class="detail-label">Канал и ответственный</div><div class="detail-value">'+esc(l.source)+' · '+esc(l.owner||"Не назначен")+'</div></div><div class="detail-section"><div class="detail-label">Потенциальная сумма</div><div class="detail-value" style="font-size:20px;font-weight:700">'+fmt(Number(l.amount))+'</div></div><div class="detail-section"><div class="detail-label">Статус заявки</div><div class="detail-actions"><button class="secondary" data-status="new">Новая</button><button class="secondary" data-status="work">В работе</button><button class="secondary" data-status="won">Успешно</button><button class="secondary" data-status="lost">Закрыть</button></div></div><div class="detail-section"><div class="detail-label">Создана</div><div class="detail-value">'+esc(l.date)+'</div></div>';
       drawer.classList.add("open");dback.classList.add("open");document.getElementById("drawer-close").onclick=closeDrawer;
       drawer.querySelectorAll("[data-status]").forEach(b=>b.onclick=()=>{l.status=b.dataset.status;save();render();showDetail();toast("Статус обновлён")});
