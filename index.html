@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>Ondo — заявки под контролем</title>
+  <style>
+    :root{--ink:#17201d;--muted:#7b8581;--line:#e7eae8;--canvas:#f5f6f4;--white:#fff;--green:#c8f169;--deep:#173b31;--mint:#eaf4e9;--orange:#f7eadc;--blue:#e8efff;--red:#f9e4e0;--shadow:0 12px 40px rgba(20,40,32,.08)}
+    *{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:14px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer}
+    .app{min-height:100vh;display:grid;grid-template-columns:244px minmax(0,1fr)}.sidebar{background:#fff;border-right:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:32px}.brand{display:flex;align-items:center;gap:10px;padding:0 10px;font-size:21px;font-weight:750;letter-spacing:-.7px}.brand-mark{width:30px;height:30px;background:var(--green);border-radius:10px;display:grid;place-items:center;font-size:16px;color:#234332}.workspace{margin:0 8px;padding:12px;background:#f7f8f6;border:1px solid var(--line);border-radius:12px;display:flex;justify-content:space-between;align-items:center}.workspace small{display:block;color:var(--muted);font-size:11px}.workspace strong{font-size:13px}.nav-label{padding:0 10px;color:#9aa19e;text-transform:uppercase;letter-spacing:1px;font-size:10px;font-weight:700;margin-bottom:8px}.nav{display:grid;gap:4px}.nav-item{border:0;background:transparent;color:#59635f;padding:10px;border-radius:9px;text-align:left;display:flex;align-items:center;gap:11px}.nav-item.active{color:var(--deep);background:#eff4e9;font-weight:650}.nav-icon{width:18px;text-align:center;font-size:16px}.nav-count{margin-left:auto;background:#fff;border:1px solid var(--line);padding:1px 7px;border-radius:99px;color:#728078;font-size:11px}.sidebar-bottom{margin-top:auto}.help-card{padding:14px;background:#f7f8f6;border-radius:12px;color:#69736f;font-size:12px}.help-card strong{display:block;color:var(--ink);font-size:13px;margin:6px 0}.profile{display:flex;align-items:center;gap:10px;margin:16px 8px 0}.avatar{width:34px;height:34px;border-radius:50%;background:#dfebe2;display:grid;place-items:center;font-weight:700;color:#315645}.profile small{display:block;color:var(--muted);font-size:11px}
+    main{min-width:0}.topbar{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 36px;background:rgba(255,255,255,.55)}.crumb{color:var(--muted);font-size:13px}.crumb b{color:var(--ink);font-weight:600}.top-actions{display:flex;gap:10px;align-items:center}.icon-btn{width:36px;height:36px;border:1px solid var(--line);background:#fff;border-radius:10px;color:#5d6964}.content{max-width:1440px;margin:0 auto;padding:32px 36px 56px}.page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:27px}.eyebrow{font-size:12px;color:var(--muted);margin:0 0 7px}.page-head h1{font-size:30px;line-height:1.15;letter-spacing:-1.1px;margin:0}.page-sub{color:var(--muted);margin:8px 0 0}.primary{border:0;background:var(--deep);color:#fff;border-radius:10px;padding:11px 16px;font-weight:650;display:inline-flex;align-items:center;gap:8px;box-shadow:0 3px 8px rgba(23,59,49,.12)}.primary:hover{background:#245646}.secondary{border:1px solid var(--line);background:#fff;color:#42504a;border-radius:9px;padding:9px 12px;font-weight:550}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}.stat{padding:17px 18px;background:#fff;border:1px solid var(--line);border-radius:14px}.stat-label{font-size:12px;color:var(--muted);display:flex;justify-content:space-between}.stat-value{font-size:27px;font-weight:700;letter-spacing:-1px;margin:11px 0 3px}.stat-note{font-size:11px;color:#718079}.trend{color:#43825c;font-weight:650}.toolbar{background:#fff;border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;padding:16px 18px 0;display:flex;align-items:center;justify-content:space-between;gap:14px}.tabs{display:flex;gap:20px;align-items:center}.tab{border:0;background:transparent;color:#7a8580;padding:0 0 13px;border-bottom:2px solid transparent;font-size:13px}.tab.active{color:var(--deep);border-color:#5f8c56;font-weight:650}.tab span{margin-left:5px;color:#8a948f}.tools{display:flex;gap:8px;padding-bottom:10px}.search{position:relative}.search input{width:214px;padding:9px 12px 9px 34px;border:1px solid var(--line);border-radius:9px;background:#fbfcfb;outline:none}.search:before{content:"⌕";position:absolute;left:12px;top:7px;font-size:18px;color:#929b97}.select{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 10px;color:#59635f}
+    .table-wrap{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:0 0 14px 14px}.lead-table{width:100%;border-collapse:collapse;min-width:850px}.lead-table th{text-align:left;color:#98a09c;font-weight:550;font-size:11px;letter-spacing:.3px;padding:12px 16px;border-bottom:1px solid var(--line);background:#fcfdfc}.lead-table td{padding:14px 16px;border-bottom:1px solid #f0f2f1;vertical-align:middle}.lead-table tr:last-child td{border-bottom:0}.lead-table tbody tr{cursor:pointer}.lead-table tbody tr:hover{background:#fafcf9}.lead-name{font-weight:650}.lead-company{font-size:11px;color:var(--muted);margin-top:3px}.source{display:inline-flex;align-items:center;gap:6px;color:#58635f;font-size:12px}.source-dot{width:7px;height:7px;border-radius:50%;background:#64a987}.source-dot.site{background:#8199d9}.source-dot.phone{background:#e5a56b}.source-dot.tg{background:#5ca9d6}.status{border-radius:99px;padding:5px 9px;font-size:11px;font-weight:650;white-space:nowrap}.status-new{background:var(--blue);color:#4765a6}.status-work{background:var(--orange);color:#9a672e}.status-won{background:var(--mint);color:#477551}.status-lost{background:#f0f1f0;color:#7a817d}.amount{font-weight:650}.muted{color:var(--muted)}.empty{text-align:center;padding:46px;color:var(--muted)}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(18,33,27,.32);display:none;align-items:center;justify-content:center;padding:20px;z-index:5}.modal-backdrop.open{display:flex}.modal{width:min(520px,100%);background:#fff;border-radius:18px;box-shadow:var(--shadow);padding:24px}.modal-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px}.modal h2{margin:0;font-size:21px;letter-spacing:-.5px}.modal p{margin:5px 0 0;color:var(--muted);font-size:13px}.close{border:0;background:#f3f5f3;border-radius:8px;width:32px;height:32px;font-size:18px;color:#68736e}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:12px;font-weight:600;color:#59645f}.field input,.field textarea,.field select{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px 11px;background:#fff;outline:none}.field textarea{min-height:80px;resize:vertical}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}.drawer{position:fixed;inset:0 0 0 auto;width:min(420px,100%);background:#fff;z-index:6;box-shadow:-10px 0 40px rgba(20,40,32,.13);padding:26px;transform:translateX(105%);transition:transform .22s ease;overflow:auto}.drawer.open{transform:translateX(0)}.drawer-backdrop{position:fixed;inset:0;background:rgba(18,33,27,.18);z-index:5;display:none}.drawer-backdrop.open{display:block}.detail-title{font-size:24px;letter-spacing:-.6px;margin:12px 0 3px}.detail-company{color:var(--muted)}.detail-section{border-top:1px solid var(--line);padding:18px 0}.detail-label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}.detail-value{font-size:14px}.detail-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:#183c32;color:#fff;padding:11px 16px;border-radius:10px;box-shadow:var(--shadow);z-index:10;transition:.2s;pointer-events:none}.toast.show{transform:translate(-50%,0);opacity:1}
+    @media(max-width:980px){.app{grid-template-columns:72px minmax(0,1fr)}.sidebar{padding:20px 10px;align-items:center}.brand{padding:0}.brand-word,.workspace,.nav-label,.nav-text,.nav-count,.help-card,.profile-info{display:none}.nav{width:100%}.nav-item{justify-content:center;padding:11px 0}.sidebar-bottom{width:100%}.profile{justify-content:center;margin:15px 0 0}.content{padding:26px 22px}.topbar{padding:0 22px}.stats{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:640px){.app{display:block}.sidebar{display:none}.topbar{height:58px;padding:0 16px}.content{padding:24px 14px 40px}.page-head{align-items:flex-start;flex-direction:column}.page-head h1{font-size:27px}.page-head .primary{width:100%;justify-content:center}.stats{gap:9px}.stat{padding:13px}.stat-value{font-size:23px}.toolbar{padding:12px 12px 0;display:block}.tabs{gap:15px;overflow:auto}.tab{white-space:nowrap}.tools{padding-top:10px}.search{flex:1}.search input{width:100%}.tools .select{max-width:125px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.modal{padding:20px}.content{overflow:hidden}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">o</div><span class="brand-word">ondo</span></div>
+      <div class="workspace"><div><small>Рабочее пространство</small><strong>Моя компания</strong></div><span>⌄</span></div>
+      <div style="width:100%">
+        <div class="nav-label">Рабочее место</div>
+        <nav class="nav">
+          <button class="nav-item active"><span class="nav-icon">▦</span><span class="nav-text">Заявки</span><span class="nav-count" id="nav-count">8</span></button>
+          <button class="nav-item"><span class="nav-icon">◷</span><span class="nav-text">Задачи</span></button>
+          <button class="nav-item"><span class="nav-icon">▤</span><span class="nav-text">Каналы</span></button>
+          <button class="nav-item"><span class="nav-icon">⌁</span><span class="nav-text">Автоматизации</span></button>
+        </nav>
+      </div>
+      <div style="width:100%">
+        <div class="nav-label">Настройки</div>
+        <nav class="nav">
+          <button class="nav-item"><span class="nav-icon">⚙</span><span class="nav-text">Компания</span></button>
+          <button class="nav-item"><span class="nav-icon">♙</span><span class="nav-text">Команда</span></button>
+        </nav>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="help-card">✦ <strong>Ondo на связи</strong>Подскажем, как настроить поток заявок.<br><br><span style="color:#365f4d;font-weight:650">Открыть помощь →</span></div>
+        <div class="profile"><div class="avatar">А</div><div class="profile-info"><strong>Александр</strong><small>Владелец</small></div><span class="profile-info" style="margin-left:auto">···</span></div>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar"><div class="crumb">Рабочее место <span style="margin:0 8px">/</span> <b>Заявки</b></div><div class="top-actions"><button class="icon-btn" aria-label="Помощь">?</button><button class="icon-btn" aria-label="Уведомления">♧</button><div class="avatar" style="width:32px;height:32px">А</div></div></header>
+      <section class="content">
+        <div class="page-head"><div><p class="eyebrow">Понедельник, 14 октября</p><h1>Заявки</h1><p class="page-sub">Все обращения клиентов — в одном потоке.</p></div><button class="primary" id="open-modal"><span style="font-size:18px">＋</span> Новая заявка</button></div>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">Новые заявки <span>↗</span></div><div class="stat-value" id="stat-new">3</div><div class="stat-note"><span class="trend">+2</span> за сегодня</div></div>
+          <div class="stat"><div class="stat-label">В работе <span>◷</span></div><div class="stat-value" id="stat-work">4</div><div class="stat-note">Среднее время ответа — 12 мин</div></div>
+          <div class="stat"><div class="stat-label">Успешно закрыто <span>✓</span></div><div class="stat-value" id="stat-won">12</div><div class="stat-note"><span class="trend">+18%</span> к прошлой неделе</div></div>
+          <div class="stat"><div class="stat-label">Потенциальная сумма <span>₽</span></div><div class="stat-value" id="stat-sum">₽ 284 500</div><div class="stat-note">По активным заявкам</div></div>
+        </div>
+        <div class="toolbar">
+          <div class="tabs" id="tabs">
+            <button class="tab active" data-filter="all">Все <span id="count-all">8</span></button>
+            <button class="tab" data-filter="new">Новые <span id="count-new">3</span></button>
+            <button class="tab" data-filter="work">В работе <span id="count-work">4</span></button>
+            <button class="tab" data-filter="won">Успешные <span id="count-won">1</span></button>
+          </div>
+          <div class="tools"><div class="search"><input id="search" type="search" placeholder="Поиск по заявкам"></div><select class="select" id="source-filter"><option value="all">Все каналы</option><option value="Сайт">Сайт</option><option value="Телефон">Телефон</option><option value="Telegram">Telegram</option><option value="Почта">Почта</option></select><button class="secondary" id="export">Экспорт</button></div>
+        </div>
+        <div class="table-wrap"><table class="lead-table"><thead><tr><th>КЛИЕНТ</th><th>ЗАПРОС</th><th>КАНАЛ</th><th>ОТВЕТСТВЕННЫЙ</th><th>СТАТУС</th><th>СУММА</th><th>ДАТА</th></tr></thead><tbody id="lead-rows"></tbody></table><div class="empty" id="empty" hidden>Заявок не найдено. Попробуйте изменить фильтры.</div></div>
+      </section>
+    </main>
+  </div>
+  <div class="modal-backdrop" id="modal-backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal-head"><div><h2 id="modal-title">Новая заявка</h2><p>Добавьте обращение в общий поток.</p></div><button class="close" id="close-modal" aria-label="Закрыть">×</button></div><form id="lead-form"><div class="form-grid"><div class="field"><label for="name">Имя клиента *</label><input id="name" name="name" required placeholder="Например, Анна Смирнова"></div><div class="field"><label for="company">Компания</label><input id="company" name="company" placeholder="Название компании"></div><div class="field"><label for="contact">Контакт</label><input id="contact" name="contact" placeholder="+7 900 000-00-00"></div><div class="field"><label for="source">Канал</label><select id="source" name="source"><option>Сайт</option><option>Телефон</option><option>Telegram</option><option>Почта</option><option>Другое</option></select></div><div class="field full"><label for="request">Запрос клиента *</label><textarea id="request" name="request" required placeholder="Что нужно клиенту?"></textarea></div><div class="field"><label for="amount">Потенциальная сумма, ₽</label><input id="amount" name="amount" type="number" min="0" placeholder="0"></div><div class="field"><label for="owner">Ответственный</label><input id="owner" name="owner" value="Александр"></div></div><div class="modal-actions"><button type="button" class="secondary" id="cancel-modal">Отмена</button><button class="primary" type="submit">Добавить заявку</button></div></form></div></div>
+  <div class="drawer-backdrop" id="drawer-backdrop"></div><aside class="drawer" id="drawer"></aside><div class="toast" id="toast"></div>
+  <script>
+    const starterLeads=[
+      {id:1,name:"Мария Иванова",company:"Студия «Линия»",request:"Нужен сайт для записи клиентов",source:"Сайт",owner:"Александр",status:"new",amount:85000,date:"Сегодня, 10:42",contact:"+7 916 234-18-90"},
+      {id:2,name:"Илья Петров",company:"Частный клиент",request:"Записаться на консультацию",source:"Телефон",owner:"Екатерина",status:"new",amount:5000,date:"Сегодня, 10:18",contact:"+7 903 552-12-44"},
+      {id:3,name:"Анна Смирнова",company:"ООО «Вектор»",request:"Уточнить стоимость интеграции",source:"Telegram",owner:"Александр",status:"new",amount:120000,date:"Сегодня, 09:56",contact:"@anna_vector"},
+      {id:4,name:"Денис Козлов",company:"Козлов и партнёры",request:"Обсудить обслуживание на год",source:"Почта",owner:"Михаил",status:"work",amount:48000,date:"Вчера, 17:20",contact:"denis@example.com"},
+      {id:5,name:"Ольга Волкова",company:"Частный клиент",request:"Перенести запись на пятницу",source:"Телефон",owner:"Екатерина",status:"work",amount:0,date:"Вчера, 16:05",contact:"+7 925 000-71-32"},
+      {id:6,name:"Павел Морозов",company:"«Мастерская 12»",request:"Запросить коммерческое предложение",source:"Сайт",owner:"Михаил",status:"work",amount:26500,date:"Вчера, 14:31",contact:"pavel@workshop12.ru"},
+      {id:7,name:"Елена Фёдорова",company:"Фёдорова Елена",request:"Повторный заказ",source:"Telegram",owner:"Александр",status:"work",amount:0,date:"14 окт, 12:14",contact:"@elenaf"},
+      {id:8,name:"Роман Беляев",company:"Беляев Роман",request:"Получить расчёт стоимости",source:"Сайт",owner:"Екатерина",status:"won",amount:25000,date:"14 окт, 11:02",contact:"+7 903 400-21-19"}
+    ];
+    const statuses={new:"Новая",work:"В работе",won:"Успешно",lost:"Закрыта"};
+    let leads=JSON.parse(localStorage.getItem("ondo-leads")||"null")||starterLeads;
+    let activeFilter="all",selected=null;
+    const rows=document.getElementById("lead-rows"),empty=document.getElementById("empty");
+    const fmt=n=>n?new Intl.NumberFormat("ru-RU").format(n)+" ₽":"—";
+    function save(){localStorage.setItem("ondo-leads",JSON.stringify(leads))}
+    function counts(){return {all:leads.length,new:leads.filter(x=>x.status==="new").length,work:leads.filter(x=>x.status==="work").length,won:leads.filter(x=>x.status==="won").length}}
+    function render(){
+      const q=document.getElementById("search").value.toLowerCase(),src=document.getElementById("source-filter").value;
+      const visible=leads.filter(l=>(activeFilter==="all"||l.status===activeFilter)&&(src==="all"||l.source===src)&&[l.name,l.company,l.request,l.contact].join(" ").toLowerCase().includes(q));
+      rows.innerHTML=visible.map(l=>'<tr data-id="'+l.id+'"><td><div class="lead-name">'+esc(l.name)+'</div><div class="lead-company">'+esc(l.company||"Частный клиент")+'</div></td><td>'+esc(l.request)+'</td><td><span class="source"><i class="source-dot '+sourceClass(l.source)+'"></i>'+esc(l.source)+'</span></td><td>'+esc(l.owner||"Не назначен")+'</td><td><span class="status status-'+l.status+'">'+statuses[l.status]+'</span></td><td class="amount">'+fmt(Number(l.amount))+'</td><td class="muted">'+esc(l.date)+'</td></tr>').join("");
+      empty.hidden=visible.length>0;
+      const c=counts();document.getElementById("count-all").textContent=c.all;document.getElementById("count-new").textContent=c.new;document.getElementById("count-work").textContent=c.work;document.getElementById("count-won").textContent=c.won;document.getElementById("nav-count").textContent=c.new;
+      document.getElementById("stat-new").textContent=c.new;document.getElementById("stat-work").textContent=c.work;
+      const sum=leads.filter(x=>["new","work"].includes(x.status)).reduce((a,x)=>a+Number(x.amount||0),0);document.getElementById("stat-sum").textContent="₽ "+new Intl.NumberFormat("ru-RU").format(sum);
+    }
+    function sourceClass(s){return s==="Сайт"?"site":s==="Телефон"?"phone":s==="Telegram"?"tg":""}
+    function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+    function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2400)}
+    const backdrop=document.getElementById("modal-backdrop");
+    function closeModal(){backdrop.classList.remove("open")}
+    document.getElementById("open-modal").onclick=()=>{backdrop.classList.add("open");setTimeout(()=>document.getElementById("name").focus(),50)};
+    document.getElementById("close-modal").onclick=closeModal;document.getElementById("cancel-modal").onclick=closeModal;
+    backdrop.addEventListener("click",e=>{if(e.target===backdrop)closeModal()});
+    document.getElementById("lead-form").addEventListener("submit",e=>{e.preventDefault();const f=new FormData(e.target);const l={id:Date.now(),name:f.get("name"),company:f.get("company"),contact:f.get("contact"),source:f.get("source"),request:f.get("request"),amount:Number(f.get("amount")||0),owner:f.get("owner"),status:"new",date:"Сегодня, "+new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})};leads.unshift(l);save();render();e.target.reset();closeModal();toast("Заявка добавлена");});
+    document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;activeFilter=b.dataset.filter;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));render()});
+    document.getElementById("search").oninput=render;document.getElementById("source-filter").onchange=render;
+    const drawer=document.getElementById("drawer"),dback=document.getElementById("drawer-backdrop");
+    function closeDrawer(){drawer.classList.remove("open");dback.classList.remove("open");selected=null}
+    dback.onclick=closeDrawer;
+    rows.addEventListener("click",e=>{const tr=e.target.closest("tr[data-id]");if(!tr)return;selected=Number(tr.dataset.id);showDetail()});
+    function showDetail(){const l=leads.find(x=>x.id===selected);if(!l)return;drawer.innerHTML='<div style="display:flex;justify-content:space-between"><span class="eyebrow">Заявка №'+l.id+'</span><button class="close" id="drawer-close">×</button></div><span class="status status-'+l.status+'">'+statuses[l.status]+'</span><h2 class="detail-title">'+esc(l.name)+'</h2><div class="detail-company">'+esc(l.company||"Частный клиент")+'</div><div class="detail-section" style="margin-top:22px"><div class="detail-label">Запрос клиента</div><div class="detail-value">'+esc(l.request)+'</div></div><div class="detail-section"><div class="detail-label">Контакт</div><div class="detail-value">'+esc(l.contact||"Не указан")+'</div></div><div class="detail-section"><div class="detail-label">Канал и ответственный</div><div class="detail-value">'+esc(l.source)+' · '+esc(l.owner||"Не назначен")+'</div></div><div class="detail-section"><div class="detail-label">Потенциальная сумма</div><div class="detail-value" style="font-size:20px;font-weight:700">'+fmt(Number(l.amount))+'</div></div><div class="detail-section"><div class="detail-label">Статус заявки</div><div class="detail-actions"><button class="secondary" data-status="new">Новая</button><button class="secondary" data-status="work">В работе</button><button class="secondary" data-status="won">Успешно</button><button class="secondary" data-status="lost">Закрыть</button></div></div><div class="detail-section"><div class="detail-label">Создана</div><div class="detail-value">'+esc(l.date)+'</div></div>';
+      drawer.classList.add("open");dback.classList.add("open");document.getElementById("drawer-close").onclick=closeDrawer;
+      drawer.querySelectorAll("[data-status]").forEach(b=>b.onclick=()=>{l.status=b.dataset.status;save();render();showDetail();toast("Статус обновлён")});
+    }
+    document.getElementById("export").onclick=()=>{const csv=["Имя,Компания,Запрос,Канал,Ответственный,Статус,Сумма,Контакт",...leads.map(l=>[l.name,l.company,l.request,l.source,l.owner,statuses[l.status],l.amount,l.contact].map(v=>'"'+String(v||"").replace(/"/g,'""')+'"').join(","))].join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));a.download="ondo-zayavki.csv";a.click();URL.revokeObjectURL(a.href);toast("Экспорт готов")};
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal();closeDrawer()}});
+    render();
+  </script>
+</body>
+</html>
