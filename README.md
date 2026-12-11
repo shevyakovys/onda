@@ -31,3 +31,6 @@
 ## Публичный прототип
 
 GitHub Pages публикует эту ветку через GitHub Actions: https://shevyakovys.github.io/onda/.
+
+
+Деплой проверяется повторным пушем в эту ветку после настройки `github-pages` environment.
