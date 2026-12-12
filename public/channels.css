@@ -1,0 +1,145 @@
+.channel-dialog {
+  width: min(610px, 100%);
+  padding: clamp(17px, 4vw, 32px);
+  border-color: #3b344a;
+  background: #121117;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.channel-head {
+  align-items: center;
+  padding-bottom: 19px;
+  border-bottom: 1px solid var(--line);
+}
+
+.channel-head .overline { overflow-wrap: anywhere; }
+.channel-head h2 { font-size: clamp(1.7rem, 5vw, 2.5rem); }
+
+.channel-intro {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 13px;
+}
+
+.channel-intro .button { flex-shrink: 0; }
+.channel-copy { color: var(--muted); font-size: .88rem; }
+.channel-owner { margin-bottom: 12px; }
+.channel-notice { margin-bottom: 13px; color: var(--accent); font-size: .85rem; }
+.channel-notice.error { color: var(--danger); }
+.channel-grid { display: grid; gap: 12px; }
+
+.channel-card {
+  --channel-color: #c6adff;
+  --channel-border: #524266;
+  --channel-back: #2a203b;
+  min-width: 0;
+  display: grid;
+  gap: 11px;
+  padding: clamp(13px, 3vw, 18px);
+  border: 1px solid #3c3348;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 98% 0%, #251d30 0%, transparent 76%), #18161f;
+}
+
+.channel-card[data-channel=telegram] {
+  --channel-color: #bbdef9;
+  --channel-border: #415e77;
+  --channel-back: #203042;
+  background: radial-gradient(ellipse at 98% 0%, #1b2535 0%, transparent 76%), #18161f;
+}
+
+.channel-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  min-width: 0;
+}
+
+.channel-card h3 { font-size: 1.1rem; line-height: 1.2; }
+
+.channel-icon {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--channel-border);
+  border-radius: 9px;
+  color: var(--channel-color);
+  background: var(--channel-back);
+  font-size: 16px;
+}
+
+.channel-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 3px 7px;
+  border: 1px solid #50495a;
+  border-radius: 6px;
+  color: #d7d0de;
+  background: #2a252e;
+  font-size: .74rem;
+}
+
+.channel-status[data-state=ready] { color: #b1e3cc; border-color: #34594c; background: #20372f; }
+.channel-status[data-state=waiting] { color: #f3d9b5; border-color: #635039; background: #352a23; }
+.channel-status[data-state=ready]::before, .channel-status[data-state=waiting]::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.channel-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0;
+}
+
+.channel-facts > div {
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid #3c334a;
+  border-radius: 7px;
+  background: #16131d;
+}
+
+.channel-facts dt { color: var(--muted); font-size: .71rem; }
+.channel-facts dd { margin: 2px 0 0; color: var(--text); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.channel-next { color: var(--channel-color); font-size: .8rem; }
+.channel-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.channel-dialog .button { min-height: 36px; font-size: .8rem; text-decoration: none; overflow-wrap: anywhere; }
+
+.channel-setup { border: 1px solid #413650; border-radius: 9px; background: #16131d; }
+.channel-setup summary { padding: 10px 12px; color: #e4d7f9; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.channel-setup summary:focus-visible { outline-offset: -2px; }
+.channel-form { padding: 0 12px 12px; }
+
+.channel-setup-panel {
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid #504166;
+  border-radius: 9px;
+  background: #211a2d;
+  font-size: .85rem;
+}
+
+.channel-setup-panel h4 { margin: 0; font-size: .95rem; }
+.channel-setup-panel p { color: #d0c4df; }
+.channel-secret-label { display: grid; gap: 3px; width: 100%; color: #e0d4f1; font-size: .77rem; }
+.channel-secret-label input { width: 100%; font-size: .83rem; }
+
+@media (max-width: 435px) {
+  .channel-intro { flex-direction: column; }
+  .channel-status { font-size: .7rem; }
+}

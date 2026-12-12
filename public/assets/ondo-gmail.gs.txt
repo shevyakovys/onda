@@ -1,0 +1,250 @@
+// Ondo reads a single Gmail label and sends matching incoming messages to the workspace.
+const ONDO_GMAIL_STATE = 'ONDO_GMAIL_STATE';
+const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me/';
+const PAGE_SIZE = 25;
+const SKIP_LABELS = ['SENT', 'DRAFT', 'SPAM', 'TRASH'];
+
+function installOndoGmail() {
+  return withOndoLock_(function () {
+    const config = readOndoConfig_();
+    const gmailToken = ScriptApp.getOAuthToken();
+    const response = gmailGet_('labels', { fields: 'labels(id,name,type)' }, gmailToken);
+    const label = (response.labels || []).find(item => item.name === config.label && item.type === 'user');
+    if (!label) throw new Error('Создайте пользовательский ярлык Gmail и проверьте ONDO_GMAIL_LABEL.');
+
+    const state = readOndoState_(config.props);
+    if (!state || state.labelId !== label.id || state.endpoint !== config.endpoint) {
+      const historyId = gmailHistoryId_(gmailToken);
+      saveOndoState_(config.props, {
+        endpoint: config.endpoint,
+        labelId: label.id,
+        label: config.label,
+        startedAt: Date.now(),
+        historyId,
+        offset: 0
+      });
+    } else if (state.label !== config.label) {
+      state.label = config.label;
+      saveOndoState_(config.props, state);
+    }
+
+    const existing = ScriptApp.getProjectTriggers().filter(trigger => trigger.getHandlerFunction() === 'syncOndoGmail');
+    if (!existing.length) ScriptApp.newTrigger('syncOndoGmail').timeBased().everyMinutes(5).create();
+    existing.slice(1).forEach(trigger => ScriptApp.deleteTrigger(trigger));
+    console.log('Ondo: проверка ярлыка каждые 5 минут.');
+  });
+}
+
+function syncOndoGmail() {
+  return withOndoLock_(function () {
+    const config = readOndoConfig_();
+    const state = readOndoState_(config.props);
+    if (!state || state.label !== config.label || state.endpoint !== config.endpoint) {
+      throw new Error('Выполните installOndoGmail после настройки скрипта.');
+    }
+
+    const gmailToken = ScriptApp.getOAuthToken();
+    try {
+      const count = state.recovery
+        ? recoverOndoGmail_(config, state, gmailToken)
+        : syncOndoHistory_(config, state, gmailToken);
+      console.log('Ondo: обработано сообщений — ' + count);
+    } finally {
+      saveOndoState_(config.props, state);
+    }
+  });
+}
+
+function disableOndoGmail() {
+  return withOndoLock_(function () {
+    ScriptApp.getProjectTriggers().filter(trigger => trigger.getHandlerFunction() === 'syncOndoGmail')
+      .forEach(trigger => ScriptApp.deleteTrigger(trigger));
+  });
+}
+
+function withOndoLock_(action) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return;
+  try {
+    return action();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function readOndoConfig_() {
+  const props = PropertiesService.getScriptProperties();
+  const endpoint = (props.getProperty('ONDO_ENDPOINT') || '').trim();
+  const secret = (props.getProperty('ONDO_SECRET') || '').trim();
+  const label = (props.getProperty('ONDO_GMAIL_LABEL') || '').trim();
+  const endpointPattern = /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/ondo-intake\/email\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  if (!endpointPattern.test(endpoint) || !/^[A-Za-z0-9_-]{32,128}$/.test(secret) || !label) {
+    throw new Error('Проверьте ONDO_ENDPOINT, ONDO_SECRET и ONDO_GMAIL_LABEL в свойствах скрипта.');
+  }
+  return { props, endpoint, secret, label };
+}
+
+function readOndoState_(props) {
+  const value = props.getProperty(ONDO_GMAIL_STATE);
+  return value ? JSON.parse(value) : null;
+}
+
+function saveOndoState_(props, state) {
+  props.setProperty(ONDO_GMAIL_STATE, JSON.stringify(state));
+}
+
+function gmailGet_(path, parameters, token, absentIsOk) {
+  const query = Object.entries(parameters).flatMap(([key, value]) =>
+    [].concat(value).map(item => encodeURIComponent(key) + '=' + encodeURIComponent(item))).join('&');
+  const response = UrlFetchApp.fetch(GMAIL_API + path + '?' + query, {
+    headers: { Authorization: 'Bearer ' + token },
+    followRedirects: false,
+    muteHttpExceptions: true
+  });
+  const status = response.getResponseCode();
+  if (status === 404 && absentIsOk) return null;
+  if (status !== 200) {
+    const error = new Error('Gmail API: HTTP ' + status + '. Проверьте доступ проекта к Gmail API.');
+    error.status = status;
+    throw error;
+  }
+  return JSON.parse(response.getContentText());
+}
+
+function gmailHistoryId_(token) {
+  return gmailGet_('profile', { fields: 'historyId' }, token).historyId;
+}
+
+function syncOndoHistory_(config, state, token) {
+  const response = gmailGet_('history', {
+    startHistoryId: state.historyId,
+    labelId: state.labelId,
+    historyTypes: ['messageAdded', 'labelAdded'],
+    maxResults: PAGE_SIZE,
+    fields: 'historyId,nextPageToken,history(id,messagesAdded(message(id)),labelsAdded(message(id),labelIds))'
+  }, token, true);
+  if (!response) {
+    state.recovery = { anchor: gmailHistoryId_(token), pageToken: '' };
+    state.offset = 0;
+    return recoverOndoGmail_(config, state, token);
+  }
+
+  let processed = 0;
+  for (const record of response.history || []) {
+    const added = (record.messagesAdded || []).map(item => item.message && item.message.id);
+    const labeled = (record.labelsAdded || []).filter(item => (item.labelIds || []).includes(state.labelId))
+      .map(item => item.message && item.message.id);
+    const ids = Array.from(new Set(added.concat(labeled).filter(Boolean))).sort();
+    while (state.offset < ids.length) {
+      if (processed === PAGE_SIZE) return processed;
+      deliverOndoMessage_(config, state, token, ids[state.offset]);
+      state.offset += 1;
+      processed += 1;
+    }
+    state.historyId = record.id;
+    state.offset = 0;
+  }
+
+  if (!response.nextPageToken) state.historyId = response.historyId;
+  return processed;
+}
+
+function recoverOndoGmail_(config, state, token) {
+  const query = {
+    labelIds: state.labelId,
+    q: 'after:' + (Math.floor(state.startedAt / 1000) - 1) + ' -in:sent -in:drafts',
+    maxResults: PAGE_SIZE,
+    fields: 'nextPageToken,messages(id)'
+  };
+  if (state.recovery.pageToken) query.pageToken = state.recovery.pageToken;
+  let response;
+  try {
+    response = gmailGet_('messages', query, token);
+  } catch (error) {
+    if (error.status === 400 && query.pageToken) state.recovery.pageToken = '';
+    throw error;
+  }
+  const ids = (response.messages || []).map(message => message.id);
+  for (const id of ids) deliverOndoMessage_(config, state, token, id);
+  if (response.nextPageToken) {
+    state.recovery.pageToken = response.nextPageToken;
+  } else {
+    state.historyId = state.recovery.anchor;
+    delete state.recovery;
+  }
+  return ids.length;
+}
+
+function eligibleOndoMessage_(message, state) {
+  const received = Number(message && message.internalDate);
+  const labels = (message && message.labelIds) || [];
+  return Number.isFinite(received) && received >= state.startedAt && labels.includes(state.labelId) &&
+    SKIP_LABELS.every(label => !labels.includes(label));
+}
+
+function deliverOndoMessage_(config, state, token, id) {
+  const path = 'messages/' + encodeURIComponent(id);
+  const meta = gmailGet_(path, { format: 'metadata', fields: 'internalDate,labelIds' }, token, true);
+  if (!eligibleOndoMessage_(meta, state)) return;
+
+  const message = gmailGet_(path, { format: 'full', fields: 'internalDate,labelIds,payload,snippet' }, token, true);
+  if (!eligibleOndoMessage_(message, state)) return;
+  const headers = message.payload?.headers || [];
+  const from = clippedOndoText_(mimeHeader_(headers, 'From'), 240);
+  const subject = clippedOndoText_(mimeHeader_(headers, 'Subject'), 300);
+  const text = clippedOndoText_(plainOndoPart_(message.payload) || message.snippet, 4000);
+  if (!from || (!subject && !text)) return;
+
+  const response = UrlFetchApp.fetch(config.endpoint, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + config.secret },
+    payload: JSON.stringify({ id, from, subject, text }),
+    followRedirects: false,
+    muteHttpExceptions: true
+  });
+  const status = response.getResponseCode();
+  if (status >= 200 && status < 300) return;
+  if (status === 401) throw new Error('Ondo отклонил ключ. Обновите свойство ONDO_SECRET.');
+  if (status === 503 && /"code"\s*:\s*"channel_paused"/.test(response.getContentText())) {
+    throw new Error('Приём почты приостановлен. Письмо будет проверено повторно.');
+  }
+  throw new Error('Ondo не принял письмо: HTTP ' + status + '. Доставка будет повторена.');
+}
+
+function mimeHeader_(headers, name) {
+  return headers.find(item => item.name.toLowerCase() === name.toLowerCase())?.value || '';
+}
+
+function plainOndoPart_(part) {
+  if (!part || part.filename || /^attachment/i.test(mimeHeader_(part.headers || [], 'Content-Disposition'))) return '';
+  if (part.mimeType === 'text/plain' && part.body?.data) {
+    let bytes;
+    try {
+      bytes = Utilities.base64DecodeWebSafe(part.body.data);
+    } catch {
+      // Gmail's plain-text snippet still works when the MIME body cannot be decoded.
+      return '';
+    }
+    const charset = mimeHeader_(part.headers || [], 'Content-Type').match(/charset\s*=\s*["']?([\w-]+)/i)?.[1];
+    const blob = Utilities.newBlob(bytes);
+    if (charset) {
+      try {
+        return blob.getDataAsString(charset);
+      } catch {
+        // Some senders put invalid charset values in their MIME headers.
+      }
+    }
+    return blob.getDataAsString();
+  }
+  if (!part.mimeType?.startsWith('multipart/')) return '';
+  for (const child of part.parts || []) {
+    const text = plainOndoPart_(child);
+    if (text.trim()) return text;
+  }
+  return '';
+}
+
+function clippedOndoText_(value, limit) {
+  return Array.from(String(value || '').replace(/\u0000/g, '').trim()).slice(0, limit).join('');
+}

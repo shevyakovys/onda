@@ -6,14 +6,16 @@
   <meta name="theme-color" content="#0b0c0f">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Кабинет Ondo</title>
-  <link rel="stylesheet" href="app.css?v=automation-rules">
-  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="app.css?v=intake-channels">
+  <link rel="stylesheet" href="workspace.css?v=split-views">
   <link rel="stylesheet" href="automation.css">
+  <link rel="stylesheet" href="channels.css">
   <script defer src="config.js"></script>
   <script defer src="vendor/supabase.js"></script>
-  <script defer src="workspace.js"></script>
+  <script defer src="workspace.js?v=split-views"></script>
   <script defer src="automation.js"></script>
-  <script defer src="app.js?v=automation-rules"></script>
+  <script defer src="channels.js"></script>
+  <script defer src="app.js?v=intake-channels"></script>
 </head>
 <body>
   <p id="app-loading" class="app-loading" role="status">Открываем Ondo…</p>
@@ -33,6 +35,10 @@
         </a>
         <button class="side-link" id="automation-nav" type="button" aria-haspopup="dialog">
           <span class="automation-glyph" aria-hidden="true">↯</span><span>Автоматизация</span>
+        </button>
+        <button class="side-link" id="channels-nav" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v8H9l-3 3v-3H4zM7 8h6m-6 2h4"/></svg>
+          <span>Каналы</span>
         </button>
       </nav>
 
@@ -96,7 +102,10 @@
           <section class="automation-overview" aria-labelledby="automation-overview-title">
             <span class="automation-glyph" aria-hidden="true">↯</span>
             <div><h2 id="automation-overview-title">Автоматизация входящих</h2><p>Назначайте исполнителя, срок и следующий шаг по правилам.</p></div>
-            <button type="button" class="button subtle" id="automation-start" aria-haspopup="dialog">Открыть правила <span aria-hidden="true">↗</span></button>
+            <div class="actions intake-actions">
+              <button type="button" class="button subtle" id="channels-start" aria-haspopup="dialog">Каналы</button>
+              <button type="button" class="button subtle" id="automation-start" aria-haspopup="dialog">Открыть правила <span aria-hidden="true">↗</span></button>
+            </div>
           </section>
 
           <section class="queue" id="queue" aria-labelledby="queue-title">

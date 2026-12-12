@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="description" content="Настройте автоматический приём выбранных писем Gmail в своём пространстве Ondo.">
+  <title>Подключение Gmail — Ondo</title>
+  <link rel="stylesheet" href="landing.css">
+  <style>
+    .guide-header { grid-template-columns: 1fr auto; }
+    .guide { width: min(840px, calc(100% - 32px)); margin: 0 auto; padding: clamp(36px, 8vw, 88px) 0 64px; }
+    .guide h1 { margin-bottom: 16px; font-size: clamp(2.45rem, 7vw, 4.7rem); line-height: .96; letter-spacing: -.075em; font-weight: 580; }
+    .guide-intro { max-width: 62ch; color: var(--muted); font-size: 1.03rem; }
+    .guide-list { display: grid; gap: 11px; margin: 31px 0 0; padding: 0; list-style: none; }
+    .guide-step { padding: clamp(18px, 4vw, 29px); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+    .guide-step h2 { margin: 0 0 9px; font-size: clamp(1.25rem, 4vw, 1.58rem); letter-spacing: -.034em; font-weight: 630; }
+    .guide-step p, .guide-note p { color: var(--muted); }
+    .guide-step p + p { margin-top: 9px; }
+    .guide-step p a { color: var(--accent); text-underline-offset: 3px; }
+    .guide-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .guide-keys { margin: 14px 0 0; }
+    .guide-keys div { display: grid; grid-template-columns: minmax(0, 10.5rem) minmax(0, 1fr); gap: 8px 14px; padding: 8px 0; border-top: 1px solid var(--line); }
+    .guide-keys dd { margin: 0; color: var(--muted); }
+    .guide code { color: var(--accent); font-size: .88em; overflow-wrap: anywhere; }
+    .guide-note { padding: 19px 0 0; }
+    .guide-note h2 { margin-bottom: 7px; font-size: 1.05rem; }
+    .guide-note p + p { margin-top: 9px; }
+    @media (max-width: 465px) { .guide-keys div { grid-template-columns: 1fr; gap: 2px; } }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner guide-header">
+      <a class="brand" href="./" aria-label="Ondo, главная"><span class="brand-icon" aria-hidden="true"></span>ondo</a>
+      <a class="button button-outline" href="app.html">← В кабинет</a>
+    </div>
+  </header>
+
+  <main class="guide">
+    <h1>Подключить Gmail</h1>
+    <p class="guide-intro">Ondo принимает новые письма с выбранным ярлыком. Google Apps Script проверяет ярлык каждые пять минут и отправляет письма в ваше рабочее пространство с источником «Почта».</p>
+
+    <ol class="guide-list">
+      <li class="guide-step">
+        <h2>Подготовьте ярлык</h2>
+        <p>Создайте в Gmail отдельный ярлык, например <strong>Ondo заявки</strong>. Если письма приходят на отдельный адрес или их можно узнать по теме, создайте фильтр Gmail и выберите действие «Применить ярлык».</p>
+        <p>После подключения можно также вручную применять ярлык к новым входящим письмам.</p>
+      </li>
+      <li class="guide-step">
+        <h2>Добавьте скрипт</h2>
+        <p>Откройте <a href="https://script.google.com/" target="_blank" rel="noopener">Google Apps Script</a> под аккаунтом нужного почтового ящика и создайте проект. Скопируйте содержимое первого файла в <code>Code.gs</code>.</p>
+        <p>В «Настройках проекта» включите показ файла манифеста <code>appsscript.json</code>. В редакторе замените его содержимое вторым файлом и сохраните проект.</p>
+        <div class="guide-actions">
+          <a class="button button-primary" href="assets/ondo-gmail.gs.txt" download="ondo-gmail.gs.txt">Скачать скрипт</a>
+          <a class="button button-outline" href="assets/ondo-gmail-appsscript.json" download="appsscript.json">Скачать манифест</a>
+        </div>
+      </li>
+      <li class="guide-step">
+        <h2>Укажите адрес и ключ канала</h2>
+        <p>В Ondo откройте «Каналы» → «Почта» и создайте подключение. В Google Apps Script откройте «Настройки проекта» → «Свойства скрипта» и добавьте три свойства.</p>
+        <dl class="guide-keys">
+          <div><dt><code>ONDO_ENDPOINT</code></dt><dd>Адрес приёма из Ondo.</dd></div>
+          <div><dt><code>ONDO_SECRET</code></dt><dd>Ключ канала из Ondo. Сохраните его в свойствах скрипта.</dd></div>
+          <div><dt><code>ONDO_GMAIL_LABEL</code></dt><dd>Точное название ярлыка, включая пробелы.</dd></div>
+        </dl>
+      </li>
+      <li class="guide-step">
+        <h2>Запустите и проверьте</h2>
+        <p>В редакторе выберите функцию <code>installOndoGmail</code> и нажмите «Выполнить». Google запросит разрешения на чтение Gmail, сетевые запросы и создание расписания.</p>
+        <p>Получите новое тестовое письмо и примените к нему ярлык. Дождитесь следующей проверки или запустите <code>syncOndoGmail</code> вручную. В Ondo откройте входящий поток, нажмите «Обновить» и проверьте источник «Почта» и историю заявки.</p>
+      </li>
+    </ol>
+
+    <section class="guide-note" aria-labelledby="gmail-data-title">
+      <h2 id="gmail-data-title">Что переносится в Ondo</h2>
+      <p>Скрипт передаёт адрес отправителя, тему и обычный текст отмеченных входящих писем, полученных после первого запуска. Для писем только с HTML берётся короткий фрагмент Gmail. Статус письма и вложения остаются в Gmail.</p>
+      <p>Чтобы отключить расписание, выполните <code>disableOndoGmail</code>. Если вы изменили адрес приёма или ярлык, обновите свойства и снова выполните <code>installOndoGmail</code>.</p>
+    </section>
+  </main>
+</body>
+</html>

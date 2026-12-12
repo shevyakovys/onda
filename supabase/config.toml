@@ -1,0 +1,5 @@
+[functions.ondo-channels]
+verify_jwt = false
+
+[functions.ondo-intake]
+verify_jwt = false

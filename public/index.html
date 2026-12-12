@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0c0f">
-  <meta name="description" content="Ondo собирает заявки в общую очередь. Правила автоматически назначают ответственного, срок, статус и следующий шаг по тексту обращения и каналу.">
+  <meta name="description" content="Ondo собирает заявки с сайта, из Telegram и Gmail. Правила назначают ответственного, срок и следующий шаг по каналу и тексту обращения.">
   <title>Ondo — автоматизация клиентских заявок</title>
-  <link rel="stylesheet" href="landing.css?v=automation-rules">
+  <link rel="stylesheet" href="landing.css?v=intake-channels">
   <script defer src="landing.js?v=automation-rules"></script>
 </head>
 <body>
@@ -30,7 +30,7 @@
       <div class="hero-copy">
         <p class="kicker"><i aria-hidden="true"></i> Автоматизация клиентских заявок</p>
         <h1 id="hero-title">Заявка пришла.<br><em>Правило сработало.</em></h1>
-        <p class="hero-text">Клиент отправляет форму. Ondo проверяет канал и текст обращения, назначает ответственного, ставит срок и подсказывает следующий шаг.</p>
+        <p class="hero-text">Заявки с сайта, из Telegram и Gmail идут в одну очередь. Ondo проверяет канал и текст, назначает ответственного, ставит срок и подсказывает следующий шаг.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="app.html?mode=signup">Начать работу <span aria-hidden="true">↗</span></a>
           <a class="button button-quiet" href="#workflow">Попробовать демо <span aria-hidden="true">↓</span></a>
@@ -101,6 +101,11 @@
         <article class="feature"><span class="feature-icon" aria-hidden="true">⌁</span><h3>Настройте правила</h3><p>Выберите канал, фразу в обращении или оба условия. Задайте статус, ответственного, срок в часах и следующий шаг.</p></article>
         <article class="feature"><span class="feature-icon" aria-hidden="true">▤</span><h3>Ведите заявки в одном месте</h3><p>Следите за сроками, оставляйте заметки и проверяйте в истории, какое правило сработало. Очередь можно выгрузить в CSV.</p></article>
       </div>
+      <div class="source-grid" aria-label="Каналы приёма заявок">
+        <article class="source-card"><span aria-hidden="true">↗</span><div><h3>Сайт</h3><p>Публичная ссылка или форма на вашей странице.</p></div></article>
+        <article class="source-card"><span aria-hidden="true">➤</span><div><h3>Telegram</h3><p>Личные сообщения клиентскому боту.</p></div></article>
+        <article class="source-card"><span aria-hidden="true">✉</span><div><h3>Gmail</h3><p>Письма, которые попали под выбранный ярлык.</p></div></article>
+      </div>
     </section>
 
     <section class="use-cases wrap" aria-labelledby="cases-title">
@@ -108,15 +113,15 @@
       <div class="case-list">
         <article class="case"><h3>Услуги</h3><p>В запросе с сайта есть «смет». Ondo назначает специалиста и даёт ему 4 часа на расчёт.</p></article>
         <article class="case"><h3>Сервисная служба</h3><p>В обращении есть «срочн». Ondo назначает дежурного, сразу ставит статус «В работе» и срок в один час.</p></article>
-        <article class="case"><h3>Продажи</h3><p>Менеджер добавляет письмо клиента с каналом «Почта». Ondo заполняет срок и шаг для ответа.</p></article>
+        <article class="case"><h3>Продажи</h3><p>Письмо с ярлыком заявок в Gmail создаёт карточку. Ondo заполняет срок и шаг для ответа.</p></article>
       </div>
     </section>
 
     <section class="faq wrap" id="faq" aria-labelledby="faq-title">
       <h2 id="faq-title">Частые вопросы</h2>
       <div class="faq-list">
-        <details><summary>Когда срабатывает правило?</summary><p>При создании новой заявки через публичную форму или вручную в кабинете. Если при ручном добавлении уже указан ответственный, Ondo его сохраняет.</p></details>
-        <details><summary>Откуда поступают заявки?</summary><p>Публичная форма автоматически создаёт заявки с каналом «Сайт». Обращения из Telegram, почты и по телефону сейчас добавляет команда, выбирая канал при создании.</p></details>
+        <details><summary>Когда срабатывает правило?</summary><p>При поступлении новой заявки с формы, из подключённого Telegram или Gmail, а также при добавлении вручную. Если при ручном добавлении уже указан ответственный, Ondo его сохраняет.</p></details>
+        <details><summary>Какие письма и сообщения попадут в Ondo?</summary><p>В Telegram это личные сообщения боту с текстом или подписью. В Gmail скрипт примерно раз в пять минут проверяет новые входящие письма с выбранным ярлыком. В карточку попадают отправитель, тема и текст.</p></details>
         <details><summary>Что если подходят несколько правил?</summary><p>Ondo проверяет правила в порядке приоритета, начиная с наименьшего числа, и применяет первое подходящее. Фразы сравниваются без учёта регистра.</p></details>
         <details><summary>Что если ни одно правило не подошло?</summary><p>Заявка всё равно появится в общей очереди. Команда сможет назначить ответственного, поставить срок и обработать обращение вручную.</p></details>
         <details><summary>Увидит ли команда, что сделала автоматизация?</summary><p>В карточке видны назначенные поля, а в истории остаётся название сработавшего правила. Правила можно отключать для будущих заявок.</p></details>

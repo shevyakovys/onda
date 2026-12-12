@@ -31,6 +31,8 @@ let authMode = "login";
 let authBusy = false;
 let authReady = false;
 let workspaceLoading = false;
+let leadChannel;
+let leadRefreshTimer;
 
 function readLocal(key, fallback) {
   try {
@@ -142,7 +144,7 @@ function renderLead(lead, now) {
   return node;
 }
 
-async function loadLeadList() {
+async function loadLeadList(quiet = false) {
   const generation = ++fetchGeneration;
   if (!user || !workspace) {
     leads = [];
@@ -151,8 +153,10 @@ async function loadLeadList() {
     return;
   }
   const workspaceId = workspace.id;
-  queueState = "Загружаем заявки…";
-  render();
+  if (!quiet) {
+    queueState = "Загружаем заявки…";
+    render();
+  }
 
   const results = [];
   const pageSize = 250;
@@ -162,8 +166,10 @@ async function loadLeadList() {
       .range(start, start + pageSize - 1);
     if (generation !== fetchGeneration) return;
     if (error) {
-      queueState = "Заявки не загрузились. Нажмите «Обновить», чтобы повторить.";
-      render();
+      if (!quiet || queueState) {
+        queueState = "Заявки не загрузились. Нажмите «Обновить», чтобы повторить.";
+        render();
+      }
       return;
     }
     results.push(...data);
@@ -172,6 +178,20 @@ async function loadLeadList() {
   leads = results;
   queueState = "";
   render();
+}
+
+function watchLeadList(workspaceId) {
+  clearTimeout(leadRefreshTimer);
+  if (leadChannel) void client.removeChannel(leadChannel);
+  leadChannel = null;
+  if (!workspaceId) return;
+  leadChannel = client.channel(`leads:${workspaceId}`).on("postgres_changes", {
+    event: "INSERT", schema: "public", table: "leads", filter: `workspace_id=eq.${workspaceId}`
+  }, () => {
+    if (workspace?.id !== workspaceId || document.hidden) return;
+    clearTimeout(leadRefreshTimer);
+    leadRefreshTimer = setTimeout(() => { void loadLeadList(true); }, 400);
+  }).subscribe();
 }
 
 function renderAccount() {
@@ -219,6 +239,9 @@ async function loadWorkspaces(preferredId) {
   if (workspace) writeLocal("ondo-workspace", workspace.id);
   if (oldId !== workspace?.id) {
     window.OndoAutomation?.close();
+    window.OndoChannels?.close();
+    window.OndoWorkspace?.close();
+    watchLeadList(workspace?.id);
     ++fetchGeneration;
     leads = [];
     resetFilters();
@@ -239,6 +262,7 @@ function onSession(session, event) {
     ++fetchGeneration;
     user = nextUser;
     workspace = null;
+    watchLeadList(null);
     workspaces = [];
     leads = [];
     for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
@@ -483,10 +507,14 @@ function exportLeads() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function openSettings() {
+function openWorkspacePanel(section) {
   if (workspace && window.OndoWorkspace) {
-    window.OndoWorkspace.open({ client, workspace, user, refresh: loadWorkspaces, notify });
+    window.OndoWorkspace.open({ client, workspace, user, refresh: loadWorkspaces, notify, section });
   }
+}
+
+function openChannels() {
+  if (workspace && user) window.OndoChannels?.open({ client, workspace, user, notify });
 }
 
 function openAutomation() {
@@ -516,11 +544,16 @@ $("lead-dialog").addEventListener("close", () => {
 $("lead-edit").addEventListener("input", () => {
   $("lead-edit").querySelector("button[type=submit]").textContent = "Сохранить изменения";
 });
-$("settings").onclick = $("share-form").onclick = openSettings;
+$("settings").onclick = () => openWorkspacePanel("settings");
+$("share-form").onclick = () => openWorkspacePanel("form");
+$("channels-nav").onclick = $("channels-start").onclick = openChannels;
 $("automation-nav").onclick = $("automation-start").onclick = openAutomation;
 $("search").oninput = $("source-filter").onchange = render;
 $("export").onclick = exportLeads;
 $("refresh").onclick = () => void loadLeadList();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && user && workspace) void loadLeadList(true);
+});
 $("add-lead").onclick = () => $("new-dialog").showModal();
 $("first-workspace").onclick = () => {
   if ($("first-workspace").dataset.retry) void loadWorkspaces();

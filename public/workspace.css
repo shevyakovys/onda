@@ -115,7 +115,7 @@
   border-bottom: 0;
 }
 
-.ondo-workspace-section h3 {
+.ondo-workspace-section h3, .ondo-workspace-share h3 {
   margin: 0;
   font-size: 20px;
   line-height: 1.2;
@@ -125,6 +125,27 @@
 
 .ondo-workspace-section > .ondo-workspace-hint {
   margin-top: -6px;
+}
+
+.ondo-workspace-share {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 14px 0 0;
+  padding: clamp(14px, 4vw, 22px);
+  border: 1px solid #494060;
+  border-radius: 15px;
+  background: linear-gradient(140deg, #292039, #1a1924 70%);
+}
+
+.ondo-workspace-share h3 {
+  max-width: 22ch;
+  font-size: clamp(23px, 5vw, 30px);
+  line-height: 1.05;
+}
+
+.ondo-workspace-share > .ondo-workspace-hint {
+  margin: 0;
 }
 
 .ondo-workspace-line {
@@ -143,7 +164,7 @@
   font-weight: 650;
 }
 
-.ondo-workspace-field input {
+.ondo-workspace-field :is(input, select, textarea) {
   width: 100%;
   min-height: 44px;
   border: 1px solid var(--settings-control-border);
@@ -155,9 +176,16 @@
   font-weight: 500;
 }
 
-.ondo-workspace-field input:read-only {
+.ondo-workspace-field :is(input, textarea):read-only {
   background: #1c1c24;
   color: var(--settings-muted);
+}
+
+.ondo-workspace-field .ondo-workspace-code {
+  min-height: 100px;
+  font: .78rem/1.6 ui-monospace, Menlo, monospace;
+  overflow-wrap: anywhere;
+  resize: vertical;
 }
 
 .ondo-workspace-field input::placeholder {
@@ -237,6 +265,17 @@
   color: #c6bbff;
 }
 
+.ondo-workspace-share .ondo-workspace-state::before {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+  vertical-align: 2px;
+}
+
 .ondo-workspace-role {
   white-space: nowrap;
   color: var(--settings-muted);
@@ -288,11 +327,30 @@
   overflow-wrap: anywhere;
 }
 
+.ondo-workspace-members li > .ondo-workspace-confirm {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+}
+
+.ondo-workspace-roles {
+  border: 1px solid var(--settings-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--settings-base);
+}
+
+.ondo-workspace-roles summary {
+  color: var(--settings-ink);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
 @media (max-width: 640px) {
   .ondo-workspace {
     border-inline-start: 0;
   }
-  .ondo-workspace-field input {
+  .ondo-workspace-field :is(input, select, .ondo-workspace-code) {
     font-size: 16px;
   }
 }
@@ -303,5 +361,11 @@
   }
   .ondo-workspace-button {
     justify-self: start;
+  }
+  .ondo-workspace-members li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ondo-workspace-members li > .ondo-workspace-button {
+    grid-column: 1 / -1;
   }
 }

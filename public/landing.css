@@ -166,3 +166,8 @@ button { font: inherit; }
   .hero-actions .button { padding-inline: 9px; gap: 6px; font-size: .77rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; scroll-behavior: auto !important; } }
+.source-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 12px; margin-top: 20px; }
+.source-card { display: flex; align-items: flex-start; gap: 13px; padding: 16px; border-top: 1px solid #353044; }
+.source-card > span { flex: 0 0 24px; color: #bfb2ff; font-size: 19px; line-height: 1.4; text-align: center; }
+.source-card h3 { margin: 0 0 4px; font-size: .99rem; }
+.source-card p { margin: 0; color: #aaa6b5; font-size: .87rem; }
