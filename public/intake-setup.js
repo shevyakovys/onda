@@ -46,7 +46,10 @@
     return topics.map(topic => ({
       id: topic.id,
       label: topic.label.trim(),
-      questions: topic.questions.map(question => ({ label: question.label.trim(), required: question.required })),
+      questions: topic.questions.map(question => {
+        const options = (question.options || []).map(value => value.trim()).filter(Boolean);
+        return { label: question.label.trim(), required: question.required, ...(options.length && { options }) };
+      }),
       confirmation: topic.confirmation?.trim() || null
     }));
   }
@@ -66,6 +69,12 @@
           return { topic, index, message: label ? "В одной теме каждый вопрос должен быть уникальным." : "Введите текст вопроса." };
         }
         questions.add(label);
+        if (question.options) {
+          const choices = question.options.map(value => value.toLocaleLowerCase("ru"));
+          if (choices.length < 2 || choices.length > 8 || new Set(choices).size !== choices.length || choices.some(value => value.length > 120)) {
+            return { topic, index, message: "Укажите от 2 до 8 разных вариантов по 120 символов или оставьте поле пустым для свободного ответа." };
+          }
+        }
       }
     }
     return null;
@@ -230,12 +239,20 @@
             renderPreview();
             updateStatus();
           });
+          const options = element("textarea", { rows: "2", maxlength: "980", placeholder: "Оставьте пустым для свободного ответа" });
+          options.value = (question.options || []).join("\n");
+          options.readOnly = !canEdit;
+          options.addEventListener("input", () => {
+            question.options = options.value.split("\n").map(value => value.trim()).filter(Boolean);
+            renderPreview();
+            updateStatus();
+          });
           const remove = button("Удалить вопрос", "subtle", () => {
             topic.questions.splice(index, 1);
             activate(topic.id, index ? `question-${index - 1}` : "add-question");
           });
           remove.hidden = !canEdit;
-          return element("li", {}, field(`Вопрос ${index + 1}`, label),
+          return element("li", {}, field(`Вопрос ${index + 1}`, label), field("Варианты ответа, по одному в строке", options),
             element("div", { class: "guided-question-actions" }, element("label", { class: "guided-check" }, required, "Обязательный"), remove));
         }));
       const addQuestion = button("Добавить вопрос", "subtle", () => {
@@ -278,7 +295,10 @@
       }
       for (const [index, question] of (topic?.questions ?? []).entries()) {
         const attributes = { maxlength: "600", ...(question.required ? { required: "" } : { placeholder: "Необязательно" }) };
-        form.append(field(question.label.trim() || `Вопрос ${index + 1}`, element("input", attributes)));
+        const control = question.options?.length
+          ? element("select", attributes, new Option("Выберите ответ", ""), ...question.options.map(value => new Option(value, value)))
+          : element("input", attributes);
+        form.append(field(question.label.trim() || `Вопрос ${index + 1}`, control));
       }
       form.append(
         field("Ваше имя", element("input", { required: "", maxlength: "120" })),

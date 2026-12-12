@@ -49,7 +49,7 @@
       topics: [
         { key: "issue", label: "Техническая проблема", questions: [
           { label: "Что перестало работать?", required: true },
-          { label: "Как скоро нужна помощь?", required: true },
+          { label: "Как скоро нужна помощь?", required: true, options: ["Сегодня", "В ближайшие дни", "На следующей неделе"] },
           { label: "На каком устройстве возникла проблема?", required: false }
         ], confirmation: "Мы получили описание проблемы. Ответ придёт по указанному контакту." },
         { key: "order", label: "Вопрос по заказу", questions: [
@@ -58,7 +58,7 @@
         ], confirmation: "Мы получили вопрос по заказу и свяжемся с вами после проверки." }
       ],
       rules: [
-        { topic: "issue", name: "Помощь нужна сегодня", answer_keyword: "сегодня", assign_owner: "Дежурный поддержки", assign_status: "work", due_hours: 1, next_step: "Связаться с клиентом и начать диагностику" },
+        { topic: "issue", name: "Помощь нужна сегодня", answer_question: "Как скоро нужна помощь?", answer_keyword: "Сегодня", assign_owner: "Дежурный поддержки", assign_status: "work", due_hours: 1, next_step: "Связаться с клиентом и начать диагностику" },
         { topic: "issue", name: "Техническая диагностика", assign_owner: "Техническая поддержка", assign_status: "work", due_hours: 4, next_step: "Воспроизвести проблему и проверить детали" },
         { topic: "order", name: "Вопрос о заказе", assign_owner: "Клиентский сервис", assign_status: "new", due_hours: 3, next_step: "Найти заказ и подготовить ответ" }
       ]
@@ -94,7 +94,8 @@
   }
 
   function renderRoute(rule, hasSpecialRoute) {
-    const match = rule.answer_keyword ? `В ответах есть «${rule.answer_keyword}»`
+    const match = rule.answer_question ? `В вопросе «${rule.answer_question}» выбран ответ «${rule.answer_keyword}»`
+      : rule.answer_keyword ? `В ответах есть «${rule.answer_keyword}»`
       : hasSpecialRoute ? "Другие заявки по этой теме" : "Все заявки по этой теме";
     const details = [
       ["Ответственный", rule.assign_owner],
@@ -234,8 +235,8 @@
       preview.replaceChildren(
         element("section", { class: "workflow-preview-panel", "aria-labelledby": "workflow-form-preview" },
           element("h3", { id: "workflow-form-preview" }, "В форме клиента"),
-          element("ul", { class: "workflow-questions" }, ...topic.questions.map(({ label, required }) =>
-            element("li", {}, element("strong", {}, label), element("small", {}, required ? "Обязательный" : "Необязательный")))),
+          element("ul", { class: "workflow-questions" }, ...topic.questions.map(({ label, required, options }) =>
+            element("li", {}, element("strong", {}, label), element("small", {}, options?.join(" · ") || (required ? "Обязательный" : "Необязательный"))))),
           element("div", { class: "workflow-confirmation" }, element("h4", {}, "После отправки"), element("p", {}, topic.confirmation))),
         element("section", { class: "workflow-preview-panel workflow-routing", "aria-labelledby": "workflow-routing-preview" },
           element("h3", { id: "workflow-routing-preview" }, "Куда пойдёт заявка"),

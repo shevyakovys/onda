@@ -74,9 +74,17 @@
     topic.questions.forEach((question, index) => {
       const field = document.createElement("div");
       field.className = "field";
-      const input = document.createElement("input");
+      const choices = question.options;
+      const input = document.createElement(choices ? "select" : "input");
       input.id = `guided-answer-${index}`;
-      input.maxLength = 600;
+      if (choices) {
+        for (const [value, text] of [["", "Выберите ответ"], ...choices.map(choice => [choice, choice])]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = text;
+          input.append(option);
+        }
+      } else input.maxLength = 600;
       input.required = question.required;
       const label = document.createElement("label");
       label.htmlFor = input.id;
@@ -188,7 +196,10 @@
     changeTopic.disabled = value;
     send.textContent = value ? "Отправляем…" : "Отправить заявку";
     form.setAttribute("aria-busy", String(value));
-    for (const field of [...fields, ...answers]) field.readOnly = value;
+    for (const field of [...fields, ...answers]) {
+      if (field.tagName === "SELECT") field.disabled = value;
+      else field.readOnly = value;
+    }
   }
 
   function clearValidation(field) {

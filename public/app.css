@@ -130,19 +130,20 @@ kbd { position: absolute; right: 7px; color: var(--dim); font: 11px/1 ui-monospa
 .badge[data-status=won] { color: #b1e3cc; border-color: #34594c; background: #20372f; }
 .badge[data-status=lost] { color: #d1ccd9; border-color: #45424e; background: #2a2932; }
 .queue-message { padding: 26px 18px; color: var(--muted); }
-.intake-overview { margin-bottom: 24px; padding: 16px; border: 1px solid #3e3253; border-radius: 14px; background: radial-gradient(ellipse at 38% 55%, #262039, #14131c 72%); }
-.intake-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
-.intake-heading h2 { flex: 1 1 170px; font-size: 1.08rem; font-weight: 650; }
-.intake-heading .button { font-size: .79rem; }
-.intake-heading .automation-glyph { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid #554572; border-radius: 8px; background: #2e2443; }
-.intake-steps { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,165px),1fr)); gap: 8px; }
-.intake-steps article { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; border: 1px solid #393144; border-radius: 9px; padding: 12px; background: #16151f; }
-.intake-steps .intake-step-active { border-color: #675484; background: #2a223d; }
-.intake-steps h3 { font-size: .91rem; font-weight: 650; }
-.intake-steps p { color: var(--muted); font-size: .8rem; margin-bottom: 7px; }
-.intake-steps .button { margin-top: auto; font-size: .79rem; }
-.automation-glyph { flex: none; color: var(--accent); font-size: 19px; line-height: 1; }
-.side-link .automation-glyph { width: 16px; text-align: center; }
+.launch-overview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; padding: clamp(16px,3vw,26px); border: 1px solid #53436a; border-radius: 14px; background: radial-gradient(ellipse at 15% 30%, #2b2240, #181622 72%); }
+.launch-overview-copy { flex: 1 1 235px; }
+.launch-overview h2 { margin-bottom: 5px; font-size: clamp(1.02rem,2.4vw,1.42rem); letter-spacing: -.025em; font-weight: 650; }
+.launch-overview p { color: var(--muted); font-size: .89rem; }
+.launch-overview .button { font-size: .86rem; }
+.intake-tools { margin-bottom: 24px; padding: 9px 13px; border: 1px solid var(--line); border-radius: 9px; background: #14141c; }
+.intake-tools summary { width: fit-content; color: var(--muted); cursor: pointer; font-size: .86rem; }
+.intake-tools .actions { margin-top: 9px; }
+.intake-tools .button { font-size: .78rem; }
+.queue-heading { flex-wrap: wrap; }
+.queue-heading .button { font-size: .79rem; }
+.unread-badge { min-width: 20px; padding: 1px 5px; border-radius: 9px; color: #140f2a; background: #c3b4ff; font-size: .7rem; font-weight: 700; text-align: center; }
+.side-link .unread-badge { margin-left: auto; }
+#lead-delivery-text { margin-top: 5px; overflow-wrap: anywhere; color: var(--muted); font-size: .85rem; }
 .automation-badge { border: 1px solid #4f4069; border-radius: 4px; padding: 0 5px; color: #decfff; background: #2a213d; font-size: .67rem; white-space: nowrap; }
 .lead-automation { margin-top: 10px; color: #d7c7ff; font-size: .84rem; overflow-wrap: anywhere; }
 .lead-intake { margin-top: 12px; padding: 12px; border: 1px solid #48405b; border-radius: 9px; background: #181620; }
@@ -188,6 +189,9 @@ kbd { position: absolute; right: 7px; color: var(--dim); font: 11px/1 ui-monospa
 .auth-card .actions { justify-content: space-between; }
 .back-link { width: fit-content; color: var(--muted); text-decoration: none; font-size: .83rem; }
 
+@media (min-width: 741px) {
+  #notifications-start { display: none; }
+}
 @media (max-width: 950px) {
   .app-frame { grid-template-columns: 185px minmax(0,1fr); }
   .toolbar { align-items: start; flex-direction: column; }

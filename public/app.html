@@ -6,20 +6,24 @@
   <meta name="theme-color" content="#0b0c0f">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Кабинет Ondo</title>
-  <link rel="stylesheet" href="app.css?v=workflow-selection">
+  <link rel="stylesheet" href="app.css?v=quote-launch">
   <link rel="stylesheet" href="workspace.css?v=split-views">
-  <link rel="stylesheet" href="automation.css?v=workflow-library">
+  <link rel="stylesheet" href="automation.css?v=quote-launch">
   <link rel="stylesheet" href="channels.css">
   <link rel="stylesheet" href="intake-setup.css">
   <link rel="stylesheet" href="workflow-library.css">
+  <link rel="stylesheet" href="quote-launch.css">
+  <link rel="stylesheet" href="lead-notifications.css">
   <script defer src="config.js"></script>
   <script defer src="vendor/supabase.js"></script>
   <script defer src="workspace.js?v=split-views"></script>
-  <script defer src="automation.js?v=workflow-library"></script>
+  <script defer src="automation.js?v=quote-launch"></script>
   <script defer src="channels.js"></script>
-  <script defer src="intake-setup.js"></script>
-  <script defer src="workflow-library.js"></script>
-  <script defer src="app.js?v=workflow-selection"></script>
+  <script defer src="intake-setup.js?v=choice-intake"></script>
+  <script defer src="workflow-library.js?v=choice-intake"></script>
+  <script defer src="quote-launch.js"></script>
+  <script defer src="lead-notifications.js"></script>
+  <script defer src="app.js?v=quote-launch"></script>
 </head>
 <body>
   <p id="app-loading" class="app-loading" role="status">Открываем Ondo…</p>
@@ -33,24 +37,13 @@
       </div>
 
       <nav class="side-nav" id="workspace-nav" aria-label="Рабочее место" hidden>
-        <button class="side-link" id="workflow-nav" type="button" aria-haspopup="dialog">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-7-7h14M5 5h10v10H5z"/></svg>
-          <span>Шаблоны приёма</span>
-        </button>
-        <button class="side-link" id="intake-nav" type="button" aria-haspopup="dialog">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v4a2 2 0 0 0 2 2h8m-3-3 3 3-3 3M7 10v5h7"/></svg>
-          <span>Сценарий приёма</span>
-        </button>
         <a class="side-link active" href="#queue-title" aria-current="page">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14M3 9.5h14M3 14.5h9"/></svg>
           <span>Входящий поток</span><span class="side-live" aria-hidden="true"></span>
         </a>
-        <button class="side-link" id="automation-nav" type="button" aria-haspopup="dialog">
-          <span class="automation-glyph" aria-hidden="true">↯</span><span>Автоматизация</span>
-        </button>
-        <button class="side-link" id="channels-nav" type="button" aria-haspopup="dialog">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12v8H9l-3 3v-3H4zM7 8h6m-6 2h4"/></svg>
-          <span>Каналы</span>
+        <button class="side-link" id="notifications-nav" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 13h12l-2-2V8a4 4 0 0 0-8 0v3l-2 2Zm4 3h4"/></svg>
+          <span>Мои уведомления</span><span class="unread-badge" id="notifications-badge" hidden></span>
         </button>
       </nav>
 
@@ -77,7 +70,7 @@
         <section class="welcome" id="welcome" hidden aria-labelledby="welcome-title">
           <p class="overline">Рабочее пространство</p>
           <h1 id="welcome-title">Создайте пространство для заявок</h1>
-          <p>После создания пространства настройте вопросы для клиентов и правила обработки входящих заявок.</p>
+          <p>Затем Ondo проведёт вас от пробной заявки до ссылки для клиентов.</p>
           <button class="button primary" id="first-workspace">Создать пространство</button>
         </section>
 
@@ -88,19 +81,30 @@
               <p class="intro-sub">Задавайте нужные вопросы и направляйте готовые заявки по правилам.</p>
             </div>
             <div class="actions intro-actions">
-              <button type="button" class="button subtle" id="refresh" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 8a6.3 6.3 0 0 0-11.2-2L3.5 8M3.5 4.5V8H7M4 12a6.3 6.3 0 0 0 11.2 2l1.3-2M16.5 15.5V12H13"/></svg>Обновить</button>
-              <button type="button" class="button subtle" id="add-lead"><span class="plus">+</span> Новая заявка</button>
+              <button type="button" class="button subtle" id="notifications-start" aria-haspopup="dialog">Мои уведомления<span class="unread-badge" id="notifications-start-badge" hidden></span></button>
             </div>
           </div>
 
-          <section class="intake-overview" aria-labelledby="intake-overview-title">
-            <div class="intake-heading"><span class="automation-glyph" aria-hidden="true">↯</span><h2 id="intake-overview-title">Как Ondo принимает заявки</h2><button type="button" class="button subtle" id="workflow-start" aria-haspopup="dialog">Шаблоны приёма <span aria-hidden="true">↗</span></button></div>
-            <div class="intake-steps">
-              <article><h3>Получить обращение</h3><p>Одна очередь для сайта, Telegram и Gmail.</p><button type="button" class="button subtle" id="channels-start" aria-haspopup="dialog">Каналы</button></article>
-              <article class="intake-step-active"><h3>Уточнить запрос</h3><p id="intake-setup-summary">Клиент выбирает тему и отвечает на подходящие вопросы.</p><button type="button" class="button primary" id="intake-start" aria-haspopup="dialog">Сценарий формы <span aria-hidden="true">↗</span></button></article>
-              <article><h3>Передать в работу</h3><p>Правило назначает ответственного, срок и следующий шаг.</p><button type="button" class="button subtle" id="automation-start" aria-haspopup="dialog">Правила и проверка</button></article>
+          <section class="launch-overview" aria-labelledby="launch-overview-title">
+            <div class="launch-overview-copy">
+              <h2 id="launch-overview-title">Запустите приём заявок на смету</h2>
+              <p id="launch-overview-text">Выберите получателя, отправьте пробную заявку и получите ссылку для клиентов.</p>
             </div>
+            <button type="button" class="button primary" id="quote-launch-start" aria-haspopup="dialog">Запустить приём заявок <span aria-hidden="true">↗</span></button>
+            <button type="button" class="button primary" id="attention-start" hidden>Открыть заявки</button>
+            <button type="button" class="button primary" id="public-form-start" aria-haspopup="dialog" hidden>Ссылка для клиентов</button>
           </section>
+
+          <details class="intake-tools" id="intake-tools">
+            <summary>Настройка приёма</summary>
+            <div class="actions">
+              <button type="button" class="button subtle" id="workflow-start" aria-haspopup="dialog">Шаблоны приёма</button>
+              <button type="button" class="button subtle" id="intake-start" aria-haspopup="dialog">Сценарий формы</button>
+              <button type="button" class="button subtle" id="automation-start" aria-haspopup="dialog">Правила и проверка</button>
+              <button type="button" class="button subtle" id="channels-start" aria-haspopup="dialog">Каналы</button>
+              <button type="button" class="button subtle" id="quote-launch-revisit" aria-haspopup="dialog" hidden>Мастер запуска</button>
+            </div>
+          </details>
 
           <div class="overview" aria-label="Сводка по заявкам">
             <button class="pulse" type="button" data-filter="attention" aria-pressed="false">
@@ -111,7 +115,7 @@
             <div class="metric-pair">
               <button class="stat" type="button" data-filter="work" aria-pressed="false">
                 <span class="stat-top"><span>В работе</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 1.5"/></svg></span>
-                <strong id="metric-work">0</strong><small>активных диалогов</small>
+                <strong id="metric-work">0</strong><small>заявок в обработке</small>
               </button>
               <button class="stat" type="button" data-filter="won" aria-pressed="false">
                 <span class="stat-top"><span>Успешно</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg></span>
@@ -123,7 +127,11 @@
           <section class="queue" id="queue" aria-labelledby="queue-title">
             <div class="queue-heading">
               <div><div class="queue-title-line"><h2 id="queue-title">Заявки</h2><span class="queue-total" id="result-count" aria-live="polite"></span></div></div>
-              <button type="button" class="button export" id="export"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0 3-3m-3 3L7 9M4 13v3h12v-3"/></svg>Экспорт CSV</button>
+              <div class="actions">
+                <button type="button" class="button subtle" id="add-lead"><span class="plus">+</span> Новая заявка</button>
+                <button type="button" class="button subtle" id="refresh" hidden>Обновить</button>
+                <button type="button" class="button export" id="export"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0 3-3m-3 3L7 9M4 13v3h12v-3"/></svg>Экспорт CSV</button>
+              </div>
             </div>
             <div class="toolbar">
               <div class="filters" id="filters" aria-label="Фильтры заявок">
@@ -156,6 +164,9 @@
       <h3 id="lead-intake-title"></h3><dl id="lead-answers"></dl>
     </section>
     <p id="lead-automation" class="lead-automation" hidden></p>
+    <section id="lead-delivery" class="lead-intake" aria-labelledby="lead-delivery-title" hidden>
+      <h3 id="lead-delivery-title">Уведомление в Ondo</h3><p id="lead-delivery-text" role="status"></p>
+    </section>
     <div class="details-grid"><div><span>Контакт</span><strong id="lead-contact"></strong></div><div><span>Компания</span><strong id="lead-company"></strong></div></div>
     <form id="lead-edit" class="stack"><div class="fields">
       <label>Статус<select name="status" data-statuses></select></label><label>Ответственный<input name="owner" maxlength="120" placeholder="Имя"></label>

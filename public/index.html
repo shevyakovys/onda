@@ -6,19 +6,74 @@
   <meta name="theme-color" content="#09090c">
   <meta name="description" content="Ondo принимает заявки с сайта, Telegram и Gmail. Форма уточняет запрос, а правила назначают ответственного, срок и следующий шаг.">
   <title>Ondo — автоматизация приёма заявок</title>
-  <link rel="stylesheet" href="landing.css?v=product-tour">
-  <script defer src="landing.js?v=product-tour"></script>
+  <link rel="stylesheet" href="landing.css?v=expanded-navigation">
+  <script defer src="landing.js?v=expanded-navigation"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">К содержанию</a>
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="./" aria-label="Ondo, главная"><span class="brand-icon" aria-hidden="true"></span>ondo</a>
-      <nav class="site-nav" aria-label="Навигация">
-        <a href="#features">Платформа</a>
-        <a href="#channels">Каналы</a>
-        <a href="#templates">Сценарии</a>
-        <a href="#faq">Вопросы</a>
+      <button class="mobile-nav-toggle" id="mobile-nav-toggle" type="button" aria-controls="site-navigation" aria-expanded="false" aria-label="Открыть меню"><span aria-hidden="true"></span></button>
+      <nav class="site-nav" id="site-navigation" aria-label="Навигация по Ondo">
+        <ul class="nav-groups">
+          <li>
+            <button type="button" class="nav-trigger" id="nav-platform" aria-expanded="false" aria-controls="menu-platform">Платформа <span class="nav-chevron" aria-hidden="true"></span></button>
+            <div class="nav-panel" id="menu-platform" role="group" aria-labelledby="nav-platform" hidden>
+              <div class="nav-panel-links">
+                <div class="nav-column">
+                  <p class="nav-column-label">Приём заявок</p>
+                  <a class="nav-link" href="#features"><strong>Обзор Ondo</strong><small>Как запрос превращается в заявку для команды</small></a>
+                  <a class="nav-link" href="#workflow"><strong>Форма с уточнениями</strong><small>Вопросы по выбранной теме и ответы клиента</small></a>
+                </div>
+                <div class="nav-column">
+                  <p class="nav-column-label">Обработка</p>
+                  <a class="nav-link" href="#rules"><strong>Правила обработки</strong><small>Ответственный, срок и следующий шаг</small></a>
+                  <a class="nav-link" href="#control"><strong>Проверка и история</strong><small>Предпросмотр маршрута и запись о сработавшем правиле</small></a>
+                </div>
+              </div>
+              <a class="nav-spotlight" href="#workflow"><span class="nav-spotlight-icon" aria-hidden="true">↳</span><strong>Попробуйте путь клиента</strong><small>Заполните пример и посмотрите, какую карточку увидит команда.</small><span class="nav-spotlight-action">Открыть демо <span aria-hidden="true">↗</span></span></a>
+            </div>
+          </li>
+          <li>
+            <button type="button" class="nav-trigger" id="nav-scenarios" aria-expanded="false" aria-controls="menu-scenarios">Сценарии <span class="nav-chevron" aria-hidden="true"></span></button>
+            <div class="nav-panel" id="menu-scenarios" role="group" aria-labelledby="nav-scenarios" hidden>
+              <div class="nav-panel-links">
+                <div class="nav-column">
+                  <p class="nav-column-label">Для команды</p>
+                  <a class="nav-link" href="#template-services" data-show-template="services"><strong>Услуги и сметы</strong><small>Запрос расчёта и заявка на выезд</small></a>
+                  <a class="nav-link" href="#template-sales" data-show-template="sales"><strong>Продажи</strong><small>Консультации и оптовые заказы</small></a>
+                </div>
+                <div class="nav-column">
+                  <p class="nav-column-label">Для клиентов</p>
+                  <a class="nav-link" href="#template-support" data-show-template="support"><strong>Поддержка</strong><small>Технические проблемы и вопросы по заказам</small></a>
+                  <a class="nav-link" href="#templates"><strong>Все шаблоны</strong><small>Вопросы и правила для каждого сценария</small></a>
+                </div>
+              </div>
+              <a class="nav-spotlight" href="#template-services" data-show-template="services"><span class="nav-spotlight-icon" aria-hidden="true">▤</span><strong>Первый сценарий для услуг</strong><small>Посмотрите, какие данные соберёт форма для подготовки сметы.</small><span class="nav-spotlight-action">Посмотреть шаблон <span aria-hidden="true">↗</span></span></a>
+            </div>
+          </li>
+          <li>
+            <button type="button" class="nav-trigger" id="nav-connect" aria-expanded="false" aria-controls="menu-connect">Подключение <span class="nav-chevron" aria-hidden="true"></span></button>
+            <div class="nav-panel" id="menu-connect" role="group" aria-labelledby="nav-connect" hidden>
+              <div class="nav-panel-links">
+                <div class="nav-column">
+                  <p class="nav-column-label">Каналы</p>
+                  <a class="nav-link" href="#channel-site"><strong>Сайт</strong><small>Публичная ссылка или форма на вашей странице</small></a>
+                  <a class="nav-link" href="#channel-telegram"><strong>Telegram</strong><small>Личные обращения к клиентскому боту</small></a>
+                  <a class="nav-link" href="gmail-setup.html"><strong>Gmail</strong><small>Настройка приёма писем с выбранным ярлыком</small></a>
+                </div>
+                <div class="nav-column">
+                  <p class="nav-column-label">Настройка</p>
+                  <a class="nav-link" href="#launch"><strong>Первый запуск</strong><small>Путь от настройки до пробной заявки</small></a>
+                  <a class="nav-link" href="#faq"><strong>Частые вопросы</strong><small>Условия обработки, роли и доступы</small></a>
+                </div>
+              </div>
+              <a class="nav-spotlight" href="app.html?mode=signup"><span class="nav-spotlight-icon" aria-hidden="true">⇢</span><strong>Настройте приём в Ondo</strong><small>Создайте пространство и подготовьте свою первую форму.</small><span class="nav-spotlight-action">Создать аккаунт <span aria-hidden="true">↗</span></span></a>
+            </div>
+          </li>
+        </ul>
+        <div class="nav-mobile-account"><a class="button button-primary" href="app.html?mode=signup">Создать аккаунт <span aria-hidden="true">↗</span></a></div>
       </nav>
       <div class="header-actions">
         <a class="login" href="app.html">Войти</a>
@@ -72,7 +127,7 @@
               <label><input type="radio" name="demo-topic" value="support"><span>Нужна поддержка</span></label>
             </fieldset>
             <div class="demo-questions" id="demo-questions"></div>
-            <p id="demo-tip" class="demo-tip" hidden>Попробуйте написать «сегодня» в одном из ответов, чтобы включить срочный маршрут.</p>
+            <p id="demo-tip" class="demo-tip" hidden>Выберите «Сегодня» в вопросе о сроке, чтобы увидеть срочный маршрут в демо.</p>
             <p id="demo-form-error" class="demo-form-error" role="alert" hidden></p>
             <button type="submit" class="button button-primary">Отправить пример <span aria-hidden="true">→</span></button>
             <small class="demo-note">Данные примера остаются на этой странице.</small>
@@ -81,7 +136,7 @@
             <h3 id="demo-rules-title">Как срабатывает правило</h3>
             <p>Ondo проверяет условия по порядку и применяет первое подходящее правило.</p>
             <ol class="rule-list">
-              <li data-demo-rule="urgent"><strong>Срочная поддержка</strong><small>Поддержка · в ответах есть «сегодня»</small></li>
+              <li data-demo-rule="urgent"><strong>Срочная поддержка</strong><small>Поддержка · срок «Сегодня»</small></li>
               <li data-demo-rule="estimate"><strong>Расчёт стоимости</strong><small>Сайт · «Запросить смету»</small></li>
               <li data-demo-rule="support"><strong>Запрос поддержки</strong><small>Сайт · «Нужна поддержка»</small></li>
             </ol>
@@ -135,7 +190,7 @@
           </article>
           <article class="platform-card">
             <div class="platform-preview route-preview" aria-hidden="true">
-              <div class="rule-node"><span>Если</span><strong>В ответах есть «сегодня»</strong></div>
+              <div class="rule-node"><span>Если</span><strong>Помощь нужна сегодня</strong></div>
               <div class="connector"></div>
               <div class="rule-node is-match"><span>То</span><strong>Дежурный специалист · 1 ч</strong></div>
             </div>
@@ -151,13 +206,13 @@
         <p>Клиенты обращаются там, где им удобно. Правила Ondo используют источник, чтобы направить обращение дальше.</p>
       </div>
       <div class="channel-grid">
-        <article class="channel-card">
+        <article class="channel-card" id="channel-site">
           <span class="channel-symbol web-dot" aria-hidden="true">↗</span><h3>Сайт</h3>
           <p>Дайте ссылку на форму или вставьте готовый HTML на свою страницу. У каждой темы свой набор вопросов.</p>
           <dl><div><dt>Что попадает в карточку</dt><dd>Контакт, описание, тема и ответы клиента.</dd></div><div><dt>Подготовка</dt><dd>Выбрать темы и скопировать ссылку либо код.</dd></div></dl>
           <a href="#workflow">Пример заполнения <span aria-hidden="true">→</span></a>
         </article>
-        <article class="channel-card">
+        <article class="channel-card" id="channel-telegram">
           <span class="channel-symbol chat-dot" aria-hidden="true">➤</span><h3>Telegram</h3>
           <p>Клиент пишет вашему боту в личном чате. Сообщение с текстом или подписью становится заявкой.</p>
           <dl><div><dt>Что попадает в карточку</dt><dd>Имя отправителя, контакт Telegram и текст.</dd></div><div><dt>Подготовка</dt><dd>Создать отдельного бота и ввести токен в кабинете.</dd></div></dl>
@@ -213,13 +268,13 @@
             <article id="template-support" class="template-scene" data-template="support">
               <div class="template-narrative">
                 <h3>Поддержка и срочные обращения</h3>
-                <p>Соберите описание проблемы по форме. Если клиент укажет в ответах «сегодня», отдельное правило может назначить более короткий срок.</p>
+                <p>Соберите описание проблемы по форме. Клиент выбирает срок помощи, а правило направляет срочное обращение дежурному.</p>
                 <a class="button button-primary" href="app.html?mode=signup&amp;template=support">Выбрать «Поддержка» <span aria-hidden="true">↗</span></a>
               </div>
               <dl class="template-example">
                 <div><dt>Клиент выбирает тему</dt><dd>Техническая проблема</dd></div>
                 <div><dt>Форма уточняет</dt><dd>Что перестало работать и как скоро нужна помощь?</dd></div>
-                <div><dt>Если в ответе есть «сегодня»</dt><dd>Дежурный поддержки · 1 час</dd></div>
+                <div><dt>Если выбрано «Сегодня»</dt><dd>Дежурный поддержки · 1 час</dd></div>
               </dl>
             </article>
           </div>
@@ -230,11 +285,11 @@
     <section class="wrap rule-explainer full-section" id="rules" aria-labelledby="rules-title">
       <div class="section-head">
         <h2 id="rules-title">Срочная заявка<br>получает свой маршрут</h2>
-        <p>Поставьте частный случай выше общего правила. Так «сегодня» в ответе изменит срок для одной заявки, а остальные обращения по той же теме пойдут обычным путём.</p>
+        <p>Поставьте частный случай выше общего правила. Выбор «Сегодня» в вопросе о сроке направляет обращение дежурному.</p>
       </div>
       <div class="rule-example">
         <div class="rule-order" aria-label="Пример порядка правил">
-          <div class="route-sample route-urgent"><span>10</span><div><strong>Помощь нужна сегодня</strong><small>Сайт · Техническая проблема · ответ содержит «сегодня»</small></div><b>Дежурный поддержки · 1 ч</b></div>
+          <div class="route-sample route-urgent"><span>10</span><div><strong>Помощь нужна сегодня</strong><small>Сайт · Техническая проблема · срок «Сегодня»</small></div><b>Дежурный поддержки · 1 ч</b></div>
           <div class="route-sample"><span>20</span><div><strong>Техническая диагностика</strong><small>Сайт · Техническая проблема</small></div><b>Техническая поддержка · 4 ч</b></div>
         </div>
         <div class="rule-notes"><h3>Как выбирается маршрут</h3><p>Меньшее число означает более высокий приоритет. Указанные условия проверяются вместе. После совпадения Ondo заполняет только те поля, которые заданы правилом.</p><a href="#workflow">Проверить «сегодня» в демо <span aria-hidden="true">↑</span></a></div>
@@ -269,8 +324,8 @@
         </div>
         <ol class="launch-grid">
           <li><span class="launch-icon" aria-hidden="true">◈</span><h3>Создайте пространство</h3><p>Проверьте название, которое увидит клиент. Коллег можно подключить к общей очереди.</p></li>
-          <li><span class="launch-icon" aria-hidden="true">↳</span><h3>Опубликуйте сценарий</h3><p>Выберите шаблон или добавьте свои темы, вопросы и правила. Проверьте результат на примере.</p></li>
-          <li><span class="launch-icon" aria-hidden="true">➝</span><h3>Отправьте пробную заявку</h3><p>Откройте публичную ссылку, заполните форму и проверьте ответы, срок и правило в карточке.</p></li>
+          <li><span class="launch-icon" aria-hidden="true">↳</span><h3>Проверьте доставку</h3><p>Выберите получателя пробной сметы и проверьте, как она появляется у него в уведомлениях Ondo.</p></li>
+          <li><span class="launch-icon" aria-hidden="true">➝</span><h3>Дайте ссылку клиентам</h3><p>Опубликуйте форму и скопируйте ссылку. В карточке будут ответы на вопросы и история уведомления.</p></li>
         </ol>
         <a class="button button-outline" href="app.html?mode=signup">Настроить первую форму <span aria-hidden="true">↗</span></a>
       </div>
@@ -280,11 +335,12 @@
       <div><h2 id="faq-title">Частые вопросы</h2><p class="faq-intro">О форме, входящих каналах и правилах обработки.</p></div>
       <div class="faq-list">
         <details><summary>Как форма выбирает вопросы?</summary><p>Владелец задаёт вопросы для каждой темы. После выбора темы клиент видит её обязательные и необязательные поля. У каждой темы можно задать свой текст подтверждения.</p></details>
-        <details><summary>Какие данные можно использовать в правиле?</summary><p>Канал, тему формы, фразу в основном тексте обращения и фразу в одном из дополнительных ответов формы. Укажите только подходящие вашему случаю условия. Если условий несколько, должны совпасть все.</p></details>
+        <details><summary>Какие данные можно использовать в правиле?</summary><p>Канал, тему формы, фразу в обращении или в ответах, а также точный вариант ответа на конкретный вопрос. Если условий несколько, должны совпасть все.</p></details>
         <details><summary>Что если подходят несколько правил?</summary><p>Ondo проверяет включённые правила по приоритету, начиная с наименьшего числа, и применяет первое подходящее. Фразы сравниваются без учёта регистра.</p></details>
         <details><summary>Что если ни одно правило не подошло?</summary><p>Заявка со всеми собранными ответами появится в общей очереди. Команда может назначить ответственного и срок в карточке.</p></details>
         <details><summary>Можно ли оставить форму без уточняющих вопросов?</summary><p>Да. Форма с именем, контактом и описанием доступна без сценария. Вы можете добавить темы позже по той же публичной ссылке.</p></details>
         <details><summary>Как проверить подготовленное правило?</summary><p>Откройте предпросмотр в кабинете и введите канал, тему, текст и ответы. Ondo покажет итог по сохранённым правилам. Для проверки клиентского пути откройте ссылку формы отдельно.</p></details>
+        <details><summary>Как команда получает заявку?</summary><p>Укажите участника пространства в правиле, и он получит уведомление внутри Ondo. В карточке можно посмотреть, когда уведомление было доставлено и открыто.</p></details>
         <details><summary>Какие письма и сообщения попадут в Ondo?</summary><p>В Telegram это личные сообщения боту с текстом или подписью. В Gmail скрипт проверяет новые входящие письма с выбранным ярлыком. В карточку попадают отправитель, тема и текст письма.</p></details>
         <details><summary>Кто может менять сценарий?</summary><p>Владелец пространства меняет темы, вопросы, правила и подключения. Участники команды могут просматривать сценарий и работать с заявками.</p></details>
       </div>

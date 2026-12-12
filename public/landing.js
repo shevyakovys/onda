@@ -12,6 +12,105 @@ if (authReturn) {
   location.replace(cabin);
 }
 
+function setupNavigation() {
+  const header = document.querySelector(".site-header");
+  const nav = document.getElementById("site-navigation");
+  const mobileToggle = document.getElementById("mobile-nav-toggle");
+  const mobile = window.matchMedia("(max-width: 860px)");
+  const groups = Array.from(nav.querySelectorAll(".nav-trigger"), trigger => ({
+    trigger,
+    panel: document.getElementById(trigger.getAttribute("aria-controls"))
+  }));
+  let openGroup = null;
+  let openedByHover = false;
+  let closeTimer;
+
+  function closeGroup() {
+    clearTimeout(closeTimer);
+    if (!openGroup) return;
+    openGroup.trigger.setAttribute("aria-expanded", "false");
+    openGroup.panel.hidden = true;
+    openGroup = null;
+    openedByHover = false;
+  }
+
+  function showGroup(group, hover = false) {
+    clearTimeout(closeTimer);
+    if (openGroup !== group) {
+      closeGroup();
+      openGroup = group;
+      group.trigger.setAttribute("aria-expanded", "true");
+      group.panel.hidden = false;
+    }
+    openedByHover = hover;
+  }
+
+  function setMobileMenu(open) {
+    nav.dataset.mobileOpen = String(open);
+    mobileToggle.setAttribute("aria-expanded", String(open));
+    mobileToggle.setAttribute("aria-label", open ? "Закрыть меню" : "Открыть меню");
+    if (!open) closeGroup();
+  }
+
+  for (const [index, group] of groups.entries()) {
+    group.trigger.addEventListener("pointerenter", event => {
+      if (mobile.matches || event.pointerType !== "mouse" || openGroup === group ||
+        openGroup?.panel.contains(document.activeElement)) return;
+      showGroup(group, true);
+    });
+    group.trigger.addEventListener("click", () => {
+      if (openGroup === group && !openedByHover) closeGroup();
+      else showGroup(group);
+    });
+    group.trigger.addEventListener("keydown", event => {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        showGroup(group);
+        group.panel.querySelector("a").focus();
+      } else if (!mobile.matches && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        closeGroup();
+        const step = event.key === "ArrowRight" ? 1 : -1;
+        groups[(index + step + groups.length) % groups.length].trigger.focus();
+      }
+    });
+  }
+
+  mobileToggle.addEventListener("click", () => setMobileMenu(nav.dataset.mobileOpen !== "true"));
+  mobile.addEventListener("change", () => setMobileMenu(false));
+  header.addEventListener("pointerenter", () => clearTimeout(closeTimer));
+  header.addEventListener("pointerleave", () => {
+    if (openedByHover && !openGroup?.panel.contains(document.activeElement)) {
+      closeTimer = setTimeout(closeGroup, 150);
+    }
+  });
+  header.addEventListener("focusout", event => {
+    if (event.relatedTarget && !header.contains(event.relatedTarget)) setMobileMenu(false);
+  });
+  header.addEventListener("click", event => {
+    if (event.target.closest("a")) setMobileMenu(false);
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!header.contains(event.target)) setMobileMenu(false);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    if (openGroup) {
+      const { trigger } = openGroup;
+      const restoreFocus = header.contains(document.activeElement);
+      closeGroup();
+      if (restoreFocus) trigger.focus();
+      event.preventDefault();
+    } else if (nav.dataset.mobileOpen === "true") {
+      setMobileMenu(false);
+      mobileToggle.focus();
+      event.preventDefault();
+    }
+  });
+}
+
+setupNavigation();
+
 const scenarios = {
   estimate: {
     topic: "Запросить смету",
@@ -30,7 +129,8 @@ const scenarios = {
     topic: "Нужна поддержка",
     questions: [
       { label: "Что перестало работать?", sample: "Касса не печатает чеки", required: true },
-      { label: "Как скоро нужна помощь?", sample: "На этой неделе", required: true }
+      { key: "urgency", label: "Как скоро нужна помощь?", sample: "В ближайшие дни", required: true,
+        choices: ["Сегодня", "В ближайшие дни", "На следующей неделе"] }
     ],
     rule: "Запрос поддержки",
     owner: "Техническая поддержка",
@@ -80,10 +180,20 @@ function showTopic(topic) {
   tip.hidden = topic !== "support";
   questions.replaceChildren(...scenarios[topic].questions.map(question => {
     const label = document.createElement("label");
-    const field = document.createElement("input");
-    field.type = "text";
+    const field = document.createElement(question.choices ? "select" : "input");
+    if (question.choices) {
+      for (const choice of question.choices) {
+        const option = document.createElement("option");
+        option.value = choice;
+        option.textContent = choice;
+        field.append(option);
+      }
+    } else {
+      field.type = "text";
+      field.maxLength = 180;
+    }
+    if (question.key) field.name = question.key;
     field.value = question.sample;
-    field.maxLength = 180;
     field.required = Boolean(question.required);
     label.textContent = question.label + (question.required ? "" : " (необязательно)");
     label.append(field);
@@ -107,7 +217,7 @@ questions.addEventListener("input", event => {
 demoForm.addEventListener("submit", event => {
   event.preventDefault();
   const scenario = scenarios[activeTopic];
-  const fields = Array.from(questions.querySelectorAll("input"));
+  const fields = Array.from(questions.querySelectorAll("input, select"));
   const answers = fields.map(field => field.value.trim());
   const blank = fields.find((field, index) => field.required && !answers[index]);
   if (blank) {
@@ -128,7 +238,7 @@ demoForm.addEventListener("submit", event => {
     row.append(title, content);
     return [row];
   }));
-  const urgent = activeTopic === "support" && answers.some(answer => answer.toLocaleLowerCase("ru-RU").includes("сегодня"));
+  const urgent = activeTopic === "support" && fields.some(field => field.name === "urgency" && field.value === "Сегодня");
   const route = urgent ? {
     ...scenario, rule: "Срочная поддержка", owner: "Дежурный поддержки", due: "Через 1 час", step: "Начать диагностику"
   } : scenario;

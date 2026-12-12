@@ -28,6 +28,8 @@ let queueState = "";
 let fetchGeneration = 0;
 let accountGeneration = 0;
 let eventsGeneration = 0;
+let unreadGeneration = 0;
+let deliveryGeneration = 0;
 let toastTimer;
 let authMode = "login";
 let authBusy = false;
@@ -96,7 +98,9 @@ function render() {
   const now = Date.now();
   const newCount = leads.filter(lead => lead.status === "new").length;
   const lateCount = leads.filter(lead => isLate(lead, now)).length;
-  $("metric-attention").textContent = leads.filter(lead => lead.status === "new" || isLate(lead, now)).length;
+  const attentionCount = leads.filter(lead => lead.status === "new" || isLate(lead, now)).length;
+  $("metric-attention").textContent = attentionCount;
+  renderLaunchOverview(attentionCount);
   $("attention-label").textContent = "Новые: " + newCount + " · Просрочены: " + lateCount;
   $("metric-work").textContent = leads.filter(lead => lead.status === "work").length;
   $("metric-won").textContent = leads.filter(lead => lead.status === "won").length;
@@ -124,6 +128,29 @@ function render() {
   }
   $("queue-message").textContent = message;
   $("queue-message").hidden = !message;
+}
+
+function renderLaunchOverview(attentionCount) {
+  const launched = Boolean(workspace?.intake_launch_at);
+  const isOwner = Boolean(user && workspace?.owner_id === user.id);
+  if (attentionCount == null) attentionCount = Number($("metric-attention").textContent) || 0;
+  $("quote-launch-start").hidden = launched || !isOwner;
+  $("quote-launch-revisit").hidden = !launched || !isOwner;
+  $("attention-start").hidden = !launched || !attentionCount;
+  $("public-form-start").hidden = !launched || Boolean(attentionCount);
+  if (!launched) {
+    $("launch-overview-title").textContent = "Запустите приём заявок на смету";
+    $("launch-overview-text").textContent = isOwner
+      ? "Выберите получателя, отправьте пробную заявку и получите ссылку для клиентов."
+      : "Владелец пространства запускает форму. Входящие и уведомления доступны всей команде по её правам.";
+    return;
+  }
+  $("launch-overview-title").textContent = attentionCount ? "Есть заявки, требующие внимания"
+    : workspace.form_enabled ? "Приём настроен" : "Форма на паузе";
+  $("launch-overview-text").textContent = attentionCount
+    ? "В списке собраны новые заявки и обращения, у которых прошёл срок."
+    : workspace.form_enabled ? "Поделитесь ссылкой на форму или проверьте настройки сценария перед следующей заявкой."
+    : "Возобновить приём можно в настройках формы для клиентов.";
 }
 
 function renderLead(lead, now) {
@@ -167,7 +194,7 @@ async function loadLeadList(quiet = false) {
   const results = [];
   const pageSize = 250;
   for (let start = 0; ; start += pageSize) {
-    const { data, error } = await client.from("leads").select("*").eq("workspace_id", workspaceId)
+    const { data, error } = await client.from("leads").select("*").eq("workspace_id", workspaceId).eq("is_test", false)
       .order("created_at", { ascending: false }).order("id", { ascending: false })
       .range(start, start + pageSize - 1);
     if (generation !== fetchGeneration) return;
@@ -193,11 +220,37 @@ function watchLeadList(workspaceId) {
   if (!workspaceId) return;
   leadChannel = client.channel(`leads:${workspaceId}`).on("postgres_changes", {
     event: "INSERT", schema: "public", table: "leads", filter: `workspace_id=eq.${workspaceId}`
-  }, () => {
-    if (workspace?.id !== workspaceId || document.hidden) return;
+  }, (event) => {
+    if (workspace?.id !== workspaceId || document.hidden || event.new?.is_test) return;
     clearTimeout(leadRefreshTimer);
     leadRefreshTimer = setTimeout(() => { void loadLeadList(true); }, 400);
+  }).on("postgres_changes", {
+    event: "*", schema: "public", table: "lead_notifications", filter: `workspace_id=eq.${workspaceId}`
+  }, (event) => {
+    if (workspace?.id !== workspaceId || document.hidden) return;
+    void loadUnreadNotifications();
+    if (selected && event.new?.lead_id === selected.id) void loadLeadDelivery(selected);
   }).subscribe();
+}
+
+function showUnread(count) {
+  for (const id of ["notifications-badge", "notifications-start-badge"]) {
+    const badge = $(id);
+    badge.hidden = !count;
+    badge.textContent = count > 99 ? "99+" : String(count || "");
+  }
+}
+
+async function loadUnreadNotifications(workspaceId = workspace?.id) {
+  if (workspace?.id !== workspaceId) return;
+  const generation = ++unreadGeneration;
+  if (!workspaceId || !user) {
+    showUnread(0);
+    return;
+  }
+  const { count, error } = await client.from("lead_notifications").select("id", { count: "exact", head: true })
+    .eq("workspace_id", workspaceId).eq("recipient_id", user.id).is("read_at", null);
+  if (generation === unreadGeneration && !error) showUnread(count);
 }
 
 function renderAccount() {
@@ -223,9 +276,7 @@ function renderAccount() {
   $("workspace-loading").hidden = !showCabin || !workspaceLoading;
   $("welcome").hidden = !showCabin || workspaceLoading || Boolean(workspace);
   $("workspace-view").hidden = !showCabin || !workspace;
-  $("intake-setup-summary").textContent = workspace?.intake_topics?.length
-    ? "Сценарий включён. Клиент видит вопросы по выбранной теме."
-    : "Добавьте темы и уточняющие вопросы для клиентов сайта.";
+  renderLaunchOverview();
 }
 
 async function loadWorkspaces(preferredId) {
@@ -255,6 +306,9 @@ async function loadWorkspaces(preferredId) {
     window.OndoWorkspace?.close();
     window.OndoIntakeSetup?.close();
     window.OndoWorkflowLibrary?.close();
+    window.OndoQuoteLaunch?.close();
+    window.OndoLeadNotifications?.close();
+    showUnread(0);
     watchLeadList(workspace?.id);
     ++fetchGeneration;
     leads = [];
@@ -262,6 +316,7 @@ async function loadWorkspaces(preferredId) {
   }
   renderAccount();
   openRequestedWorkflow();
+  void loadUnreadNotifications();
   await loadLeadList();
 }
 
@@ -278,6 +333,7 @@ function onSession(session, event) {
     user = nextUser;
     workspace = null;
     watchLeadList(null);
+    void loadUnreadNotifications();
     workspaces = [];
     leads = [];
     for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
@@ -424,7 +480,7 @@ async function addLead(data, form) {
 function openLead(lead) {
   selected = lead;
   $("lead-title").textContent = lead.name;
-  $("lead-origin").textContent = [lead.source, formatDate(lead.created_at)].filter(Boolean).join(" · ");
+  $("lead-origin").textContent = [lead.is_test ? "Пробная заявка" : lead.source, formatDate(lead.created_at)].filter(Boolean).join(" · ");
   $("lead-request").textContent = lead.request;
   $("lead-intake").hidden = !lead.intake_topic;
   $("lead-intake-title").textContent = lead.intake_topic || "";
@@ -447,8 +503,39 @@ function openLead(lead) {
   controls.due_at.value = localDateValue(lead.due_at);
   $("note-form").reset();
   for (const error of $("lead-dialog").querySelectorAll("[data-error]")) setMessage(error, "");
-  $("lead-dialog").showModal();
+  if (!$("lead-dialog").open) $("lead-dialog").showModal();
   void loadEvents(lead);
+  void loadLeadDelivery(lead);
+}
+
+async function openLeadById(id) {
+  if (!workspace || !user) return;
+  const workspaceId = workspace.id;
+  const { data, error } = await client.from("leads").select("*").eq("workspace_id", workspaceId).eq("id", id).maybeSingle();
+  if (workspace?.id !== workspaceId) return;
+  if (error || !data) {
+    notify("Заявка не открылась. Попробуйте ещё раз.");
+    return;
+  }
+  openLead(data);
+}
+
+async function loadLeadDelivery(lead) {
+  const generation = ++deliveryGeneration;
+  const panel = $("lead-delivery");
+  const message = $("lead-delivery-text");
+  panel.hidden = true;
+  if (!lead.assignee_id || !user || !workspace) return;
+  const { data, error } = await client.from("lead_notifications").select("recipient_name,created_at,read_at")
+    .eq("workspace_id", workspace.id).eq("lead_id", lead.id).maybeSingle();
+  if (generation !== deliveryGeneration || selected?.id !== lead.id) return;
+  if (!data && !error) return;
+  message.textContent = error ? "Статус доставки не загрузился." : [
+    data.recipient_name,
+    "Доставлено " + formatDate(data.created_at),
+    data.read_at ? "Открыто " + formatDate(data.read_at) : "Ожидает открытия"
+  ].join(" · ");
+  panel.hidden = false;
 }
 
 async function loadEvents(lead) {
@@ -547,6 +634,18 @@ function openChannels() {
   if (workspace && user) window.OndoChannels?.open({ client, workspace, user, notify });
 }
 
+function openNotifications() {
+  if (workspace && user) window.OndoLeadNotifications?.open({ client, workspace, user, notify,
+    openLead: openLeadById, refresh: loadUnreadNotifications });
+}
+
+function openQuoteLaunch() {
+  if (!user || workspace?.owner_id !== user.id) return;
+  window.OndoQuoteLaunch?.open({ client, workspace, user, notify, refresh: loadWorkspaces,
+    openNotifications, openLead: openLeadById, openRules: openAutomation,
+    openSettings: () => openWorkspacePanel("settings") });
+}
+
 function openAutomation() {
   if (workspace && user) {
     window.OndoAutomation?.open({ client, workspace, user, notify, sources: SOURCE_NAMES });
@@ -611,6 +710,7 @@ for (const button of document.querySelectorAll("[data-filter]")) {
 }
 $("lead-dialog").addEventListener("close", () => {
   ++eventsGeneration;
+  ++deliveryGeneration;
   selected = null;
   $("lead-edit").querySelector("button[type=submit]").textContent = "Сохранить изменения";
 });
@@ -618,16 +718,24 @@ $("lead-edit").addEventListener("input", () => {
   $("lead-edit").querySelector("button[type=submit]").textContent = "Сохранить изменения";
 });
 $("settings").onclick = () => openWorkspacePanel("settings");
-$("share-form").onclick = () => openWorkspacePanel("form");
-$("channels-nav").onclick = $("channels-start").onclick = openChannels;
-$("automation-nav").onclick = $("automation-start").onclick = openAutomation;
-$("intake-nav").onclick = $("intake-start").onclick = openIntakeSetup;
-$("workflow-nav").onclick = $("workflow-start").onclick = () => openWorkflowLibrary();
+$("share-form").onclick = $("public-form-start").onclick = () => openWorkspacePanel("form");
+$("channels-start").onclick = openChannels;
+$("automation-start").onclick = openAutomation;
+$("intake-start").onclick = openIntakeSetup;
+$("workflow-start").onclick = () => openWorkflowLibrary();
+$("notifications-nav").onclick = $("notifications-start").onclick = openNotifications;
+$("quote-launch-start").onclick = $("quote-launch-revisit").onclick = openQuoteLaunch;
+$("attention-start").onclick = () => {
+  setFilter("attention");
+  $("queue-title").scrollIntoView({ block: "start" });
+};
 $("search").oninput = $("source-filter").onchange = render;
 $("export").onclick = exportLeads;
 $("refresh").onclick = () => void loadLeadList();
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && user && workspace) void loadLeadList(true);
+  if (document.hidden || !user || !workspace) return;
+  void loadLeadList(true);
+  void loadUnreadNotifications();
 });
 $("add-lead").onclick = () => $("new-dialog").showModal();
 $("first-workspace").onclick = () => {

@@ -39,15 +39,17 @@
       ...options.map(([value, label]) => new Option(label, value)));
   }
 
-  function ruleFacts(rule, topicNames) {
+  function ruleFacts(rule, topicNames, recipients) {
     const conditions = [
       rule.source && `Канал «${rule.source}»`,
       rule.intake_topic_id && `Тема формы «${topicNames.get(rule.intake_topic_id) || "недоступна"}»`,
       rule.keyword && `В описании есть «${rule.keyword}»`,
-      rule.answer_keyword && `В одном из ответов есть «${rule.answer_keyword}»`
+      rule.answer_question ? `В вопросе «${rule.answer_question}» выбран ответ «${rule.answer_keyword}»`
+        : rule.answer_keyword && `В одном из ответов есть «${rule.answer_keyword}»`
     ].filter(Boolean);
+    const recipient = recipients.get(rule.assignee_id) || rule.assign_owner;
     const actions = [
-      rule.assign_owner && `Назначить: ${rule.assign_owner}`,
+      rule.assignee_id ? `Уведомить в Ondo: ${recipient || "участник пространства"}` : rule.assign_owner && `Ответственный: ${rule.assign_owner}`,
       rule.assign_status && `Статус: ${statuses[rule.assign_status]}`,
       rule.due_hours && `Срок: +${rule.due_hours} ч`,
       rule.next_step && `Следующий шаг: ${rule.next_step}`
@@ -68,6 +70,16 @@
     const isOwner = workspace.owner_id === user.id;
     const topics = workspace.intake_topics || [];
     const topicNames = new Map(topics.map(topic => [topic.id, topic.label]));
+    const recipients = new Map();
+    let recipientsReady = false;
+    const roster = Promise.resolve().then(async () => {
+      const { data: members, error } = await client.rpc("list_workspace_members", { p_workspace_id: workspace.id });
+      if (error || !Array.isArray(members)) return;
+      for (const member of members) {
+        if (member.user_id && member.email) recipients.set(member.user_id, member.email);
+      }
+      recipientsReady = true;
+    }).catch(() => {});
     const firstTopic = topicNames.entries().next().value;
     const template = firstTopic ? { ...example, name: firstTopic[1], keyword: null, intake_topic_id: firstTopic[0],
       next_step: "Связаться с клиентом по указанному контакту" } : example;
@@ -96,7 +108,7 @@
       element("div", { class: "auto-example-head" },
         element("p", { class: "auto-tag" }, "Пример правила"),
         element("h3", {}, template.name)),
-      ruleFacts(template, topicNames), exampleButton);
+      ruleFacts(template, topicNames, recipients), exampleButton);
 
     const previewSource = select("source", "Выберите канал", sources.map(item => [item, item]));
     previewSource.required = true;
@@ -128,8 +140,17 @@
     const topic = select("intake_topic_id", "Любая тема", [...topicNames]);
     const keyword = input("keyword", { maxlength: "120", placeholder: "Например, стоимость" });
     const answerKeyword = input("answer_keyword", { maxlength: "120", placeholder: "Например, сегодня", "aria-describedby": "automation-answer-hint" });
+    const answerKeywordField = field("Фраза в ответах на вопросы", answerKeyword, true);
+    const answerQuestion = select("answer_question", "Искать фразу во всех ответах", []);
+    const answerQuestionField = field("Вопрос с вариантами ответа", answerQuestion, true);
+    const answerChoice = select("answer_choice", "Выберите вариант", []);
+    const answerChoiceField = field("Какой ответ должен быть выбран", answerChoice, true);
     const answerHint = element("p", { class: "auto-caption", id: "automation-answer-hint" }, "Достаточно, чтобы фраза встретилась в одном из ответов формы сайта.");
+    const assignee = select("assignee_id", "Нет получателя", []);
+    assignee.setAttribute("aria-describedby", "automation-assignee-hint");
+    const assigneeHint = element("p", { class: "auto-caption", id: "automation-assignee-hint" });
     const owner = input("assign_owner", { maxlength: "120", placeholder: "Имя сотрудника или название роли" });
+    const ownerField = field("Подпись ответственного", owner, true);
     const status = select("assign_status", "Оставить исходный", Object.entries(statuses));
     const due = input("due_hours", { type: "number", min: "1", max: "720", step: "1", placeholder: "Например, 2" });
     const next = input("next_step", { maxlength: "300", placeholder: "Например, подготовить расчёт" });
@@ -143,11 +164,12 @@
       element("fieldset", { class: "auto-group" }, element("legend", {}, "Если"),
         element("p", { class: "auto-caption" }, "Все указанные условия должны совпасть. Пустые условия подходят любым заявкам."),
         element("div", { class: "fields" }, field("Канал", source), field("Тема формы", topic), field("Фраза в описании заявки", keyword, true),
-          field("Фраза в ответах на вопросы", answerKeyword, true)), answerHint),
+          answerQuestionField, answerChoiceField, answerKeywordField), answerHint),
       element("fieldset", { class: "auto-group" }, element("legend", {}, "То"),
         element("p", { class: "auto-caption" }, "Укажите хотя бы одно действие. Ответственный, заданный вручную при создании заявки, сохраняется."),
         element("div", { class: "fields" },
-          field("Ответственный", owner, true), field("Начальный статус", status),
+          field("Получатель уведомления в Ondo", assignee, true),
+          element("div", { class: "wide" }, assigneeHint), ownerField, field("Начальный статус", status),
           field("Срок с момента поступления, часов", due), field("Следующий шаг", next, true))),
       validation, element("div", { class: "auto-buttons" }, cancel, save));
 
@@ -178,11 +200,47 @@
 
     function syncEditorSource() {
       syncTopic(source.value, topic);
-      answerKeyword.disabled = Boolean(source.value && source.value !== "Сайт");
-      if (answerKeyword.disabled) answerKeyword.value = "";
-      answerHint.textContent = answerKeyword.disabled
+      if (source.value && source.value !== "Сайт") answerKeyword.value = "";
+      updateChoiceQuestions();
+    }
+
+    function updateChoiceQuestions(previousQuestion = "", previousChoice = "") {
+      const selectedTopic = topics.find(item => item.id === topic.value);
+      const configured = (selectedTopic?.questions || []).filter(question => question.options?.length);
+      answerQuestion.replaceChildren(new Option("Искать фразу во всех ответах", ""),
+        ...configured.map(item => new Option(item.label, item.label)));
+      if (previousQuestion && !configured.some(item => item.label === previousQuestion)) {
+        answerQuestion.add(new Option(`${previousQuestion} · прежний вопрос`, previousQuestion));
+      }
+      answerQuestion.value = previousQuestion;
+      answerQuestion.disabled = answerQuestion.options.length < 2;
+      answerQuestionField.hidden = answerQuestion.disabled;
+      updateChoiceOptions(previousChoice);
+    }
+
+    function updateChoiceOptions(previousChoice = "") {
+      const selectedTopic = topics.find(item => item.id === topic.value);
+      const options = selectedTopic?.questions.find(question => question.label === answerQuestion.value)?.options || [];
+      const exact = Boolean(answerQuestion.value);
+      answerChoice.replaceChildren(new Option("Выберите вариант", ""), ...options.map(value => new Option(value, value)));
+      if (previousChoice && !options.includes(previousChoice)) answerChoice.add(new Option(`${previousChoice} · прежний вариант`, previousChoice));
+      answerChoice.value = previousChoice;
+      answerChoice.disabled = !exact;
+      answerChoice.required = exact;
+      answerChoiceField.hidden = !exact;
+      answerKeywordField.hidden = exact;
+      answerKeyword.disabled = exact || Boolean(source.value && source.value !== "Сайт");
+      answerHint.textContent = exact ? "Сработает только выбранный вариант в этом вопросе." : answerKeyword.disabled
         ? "Это условие доступно для формы сайта."
         : "Достаточно, чтобы фраза встретилась в одном из ответов формы сайта.";
+    }
+
+    function syncAssignee() {
+      owner.disabled = Boolean(assignee.value);
+      ownerField.hidden = owner.disabled;
+      assigneeHint.textContent = recipientsReady
+        ? "Выбранный участник получит заявку в разделе «Уведомления»."
+        : "Список участников недоступен. Откройте редактор снова, чтобы выбрать получателя.";
     }
 
     function renderPreviewAnswers() {
@@ -191,7 +249,9 @@
       const onSite = previewSource.value === "Сайт";
       const selectedTopic = onSite ? topics.find(topic => topic.id === previewTopic.value) : undefined;
       const questions = selectedTopic?.questions || [];
-      previewAnswerFields = questions.map(() => element("textarea", { maxlength: "600", rows: "2" }));
+      previewAnswerFields = questions.map(question => question.options?.length
+        ? select("preview_answer", "Выберите ответ", question.options.map(value => [value, value]))
+        : element("textarea", { maxlength: "600", rows: "2" }));
       previewAnswers.replaceChildren(element("legend", {}, "Ответы на вопросы"),
         element("p", { class: "auto-caption" }, "Заполните ответы, которые хотите проверить."),
         ...questions.map((question, index) => field(question.label, previewAnswerFields[index])));
@@ -210,7 +270,19 @@
       renderPreviewAnswers();
     });
     previewTopic.addEventListener("change", renderPreviewAnswers);
-    source.addEventListener("change", syncEditorSource);
+    source.addEventListener("change", () => {
+      const previousTopic = topic.value;
+      const previousQuestion = answerQuestion.value;
+      const previousChoice = answerChoice.value;
+      syncEditorSource();
+      if (topic.value && topic.value === previousTopic) updateChoiceQuestions(previousQuestion, previousChoice);
+    });
+    topic.addEventListener("change", () => updateChoiceQuestions());
+    answerQuestion.addEventListener("change", () => updateChoiceOptions());
+    assignee.addEventListener("change", () => {
+      if (!assignee.value && editing?.assignee_id) owner.value = "";
+      syncAssignee();
+    });
     previewForm.addEventListener("input", () => {
       ++previewVersion;
       previewResult.hidden = true;
@@ -234,7 +306,7 @@
         const matchingQuestion = topics.find(topic => topic.id === previewTopic.value)?.questions?.[result?.matched_answer_index]?.label;
         previewResult.replaceChildren(result
           ? element("div", {}, element("strong", {}, result.name),
-            element("p", { class: "auto-caption" }, `Первое совпадение, приоритет ${result.priority}`), ruleFacts(result, topicNames),
+            element("p", { class: "auto-caption" }, `Первое совпадение, приоритет ${result.priority}`), ruleFacts(result, topicNames, recipients),
             matchingAnswer ? element("div", { class: "auto-preview-match" },
               element("strong", {}, matchingQuestion || "Совпавший ответ"), element("p", {}, matchingAnswer)) : "")
           : document.createTextNode("Подходящего правила нет. Заявка поступит со статусом «Новая»."));
@@ -257,11 +329,20 @@
       if (values.intake_topic_id && !topicNames.has(values.intake_topic_id)) {
         topic.add(new Option("Удалённая тема", values.intake_topic_id));
       }
+      assignee.replaceChildren(new Option("Нет получателя", ""),
+        ...[...recipients].map(([id, email]) => new Option(email, id)));
+      if (values.assignee_id && !recipients.has(values.assignee_id)) {
+        assignee.add(new Option("Текущий участник", values.assignee_id));
+      }
       for (const control of [name, source, keyword, answerKeyword, owner, status, due, next]) {
         control.value = values[control.name] ?? "";
       }
+      assignee.value = values.assignee_id || "";
+      assignee.disabled = !recipientsReady;
+      syncAssignee();
       topic.value = values.intake_topic_id || "";
       syncEditorSource();
+      if (topic.value && values.answer_question) updateChoiceQuestions(values.answer_question, values.answer_keyword);
       priority.value = rule?.priority ?? Math.min(1000, (rules.at(-1)?.priority ?? 0) + 10);
       editorHeading.textContent = rule ? "Изменить правило" : "Новое правило";
       setValidation("");
@@ -283,7 +364,7 @@
         element("div", { class: "auto-rule-head" },
           element("div", {}, element("h3", {}, rule.name), element("p", { class: "auto-caption" }, `Приоритет ${rule.priority}`)),
           state),
-        ruleFacts(rule, topicNames));
+        ruleFacts(rule, topicNames, recipients));
       if (isOwner) {
         const edit = button("Изменить", "subtle", () => openEditor(rule, edit));
         edit.dataset.editRule = rule.id;
@@ -314,6 +395,8 @@
           result.push(...data);
           if (data.length < pageSize) break;
         }
+        await roster;
+        if (generation !== listGeneration || !dialog.open) return;
         rules = result;
         list.replaceChildren(...rules.map(renderRule));
         empty.hidden = rules.length > 0;
@@ -360,24 +443,29 @@
       if (!isOwner || saving) return;
       const values = new FormData(form);
       const value = key => String(values.get(key) || "").trim();
+      const assigneeId = recipientsReady ? value("assignee_id") || null : editing?.assignee_id || null;
       const fields = {
         name: value("name"),
         priority: Number(value("priority")),
         source: value("source") || null,
         intake_topic_id: value("intake_topic_id") || null,
         keyword: value("keyword") || null,
-        answer_keyword: value("answer_keyword") || null,
-        assign_owner: value("assign_owner") || null,
+        answer_question: value("answer_question") || null,
+        answer_keyword: value("answer_question") ? value("answer_choice") || null : value("answer_keyword") || null,
+        assign_owner: assigneeId
+          ? (editing?.assignee_id === assigneeId ? editing.assign_owner : null)
+          : value("assign_owner") || null,
         assign_status: value("assign_status") || null,
         due_hours: Number(value("due_hours")) || null,
         next_step: value("next_step") || null
       };
+      if (recipientsReady) fields.assignee_id = assigneeId;
       if (!fields.name) {
         setValidation("Введите название правила.");
         name.focus();
         return;
       }
-      if (!(fields.assign_owner || fields.assign_status || fields.due_hours || fields.next_step)) {
+      if (!(assigneeId || fields.assign_owner || fields.assign_status || fields.due_hours || fields.next_step)) {
         setValidation("Добавьте хотя бы одно действие.");
         owner.focus();
         return;
