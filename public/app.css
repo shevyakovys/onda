@@ -167,6 +167,7 @@ kbd { position: absolute; right: 7px; color: var(--dim); font: 11px/1 ui-monospa
 .stack label > * { width: 100%; font-weight: 460; }
 .stack > .button { justify-self: start; }
 .text-button { min-height: 40px; padding: 5px 0; border: 0; color: var(--accent); background: transparent; font-size: .82rem; text-decoration: underline; text-underline-offset: 3px; }
+.auth-template { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 10px; padding: 0 10px; border: 1px solid #554467; border-radius: 8px; color: #decfff; background: #261e34; font-size: .83rem; }
 .request, .message { padding: 11px; color: #ded0f6; background: #221b31; border-radius: 8px; }
 .request, .details-grid strong, .events li { overflow-wrap: anywhere; white-space: pre-wrap; }
 .details-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; padding: 15px 0; }

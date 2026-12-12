@@ -9,7 +9,7 @@ const dateFormat = new Intl.DateTimeFormat("ru-RU", {
 const hash = new URLSearchParams(location.hash.slice(1));
 const query = new URLSearchParams(location.search);
 const initialAuthMode = query.get("mode") === "signup" ? "signup" : "login";
-const workflowTemplates = new Set(["services", "sales", "support"]);
+const workflowTemplates = { services: "Услуги", sales: "Продажи", support: "Поддержка" };
 const requestedTemplate = query.get("template");
 const recoveryReturn = hash.get("type") === "recovery";
 const authLinkError = hash.has("error") || hash.has("error_code") || query.has("error");
@@ -36,9 +36,8 @@ let workspaceLoading = false;
 let leadChannel;
 let leadRefreshTimer;
 let templateIntent = readLocal("ondo-workflow-intent", null);
-if (workflowTemplates.has(requestedTemplate)) {
+if (Object.hasOwn(workflowTemplates, requestedTemplate)) {
   templateIntent = { key: requestedTemplate, expiresAt: Date.now() + 86_400_000 };
-  writeLocal("ondo-workflow-intent", templateIntent);
 }
 
 function readLocal(key, fallback) {
@@ -206,6 +205,9 @@ function renderAccount() {
   $("app-loading").hidden = authReady;
   $("auth-dialog").hidden = !authReady || showCabin;
   $("app-frame").hidden = !showCabin;
+  const activeTemplate = selectedWorkflowTemplate();
+  $("auth-template").hidden = !activeTemplate || (authMode !== "signup" && authMode !== "login");
+  $("auth-template-name").textContent = activeTemplate ? `Сценарий «${workflowTemplates[activeTemplate]}»` : "";
   $("account-email").textContent = user?.email || "";
   $("workspace-nav").hidden = !workspace;
   $("workspace-actions").hidden = !workspace;
@@ -354,7 +356,10 @@ async function submitAuth(event) {
     } else if (authMode === "signup") {
       const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: redirect } });
       if (error) setMessage(errorTarget, "Не удалось создать аккаунт или отправить письмо. Повторите позже.");
-      else if (!data.session) setMessage($("auth-message"), "Если адрес доступен для регистрации, мы отправили письмо для подтверждения.");
+      else if (!data.session) {
+        if (selectedWorkflowTemplate()) writeLocal("ondo-workflow-intent", templateIntent);
+        setMessage($("auth-message"), "Если адрес доступен для регистрации, мы отправили письмо для подтверждения.");
+      }
     } else if (authMode === "reset") {
       const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: redirect });
       if (error) setMessage(errorTarget, "Письмо пока не удалось отправить.");
@@ -569,10 +574,12 @@ function openWorkflowLibrary(template) {
     refresh: refreshIntakeSettings, openIntake: openIntakeSetup, openRules: openAutomation });
 }
 
-function openRequestedWorkflow() {
-  if (!workflowTemplates.has(templateIntent?.key) || templateIntent.expiresAt < Date.now() ||
-    !user || workspace?.owner_id !== user.id || authMode === "recovery" || !window.OndoWorkflowLibrary) return;
-  openWorkflowLibrary(templateIntent.key);
+function selectedWorkflowTemplate() {
+  if (!Object.hasOwn(workflowTemplates, templateIntent?.key) || !(templateIntent.expiresAt > Date.now())) return null;
+  return templateIntent.key;
+}
+
+function clearWorkflowIntent() {
   templateIntent = null;
   writeLocal("ondo-workflow-intent", null);
   const currentUrl = new URL(location.href);
@@ -580,6 +587,13 @@ function openRequestedWorkflow() {
     currentUrl.searchParams.delete("template");
     history.replaceState(history.state, "", currentUrl);
   }
+}
+
+function openRequestedWorkflow() {
+  const template = selectedWorkflowTemplate();
+  if (!template || !user || workspace?.owner_id !== user.id || authMode === "recovery" || !window.OndoWorkflowLibrary) return;
+  openWorkflowLibrary(template);
+  clearWorkflowIntent();
 }
 
 $("today").textContent = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
@@ -643,6 +657,11 @@ $("sign-in").onclick = async () => {
 };
 $("auth-switch").onclick = () => { if (!authBusy) enterAuth(authMode === "login" ? "signup" : "login"); };
 $("auth-reset").onclick = () => { if (!authBusy) enterAuth("reset"); };
+$("auth-template-clear").onclick = () => {
+  clearWorkflowIntent();
+  renderAccount();
+  $("auth-form").elements.email.focus();
+};
 $("auth-form").addEventListener("submit", submitAuth);
 $("new-form").addEventListener("submit", event => withForm(event, addLead, "Заявку не удалось добавить. Проверьте поля и соединение."));
 $("lead-edit").addEventListener("submit", event => withForm(event, saveLead, "Не удалось сохранить изменения."));

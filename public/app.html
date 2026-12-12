@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0c0f">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Кабинет Ondo</title>
-  <link rel="stylesheet" href="app.css?v=workflow-library">
+  <link rel="stylesheet" href="app.css?v=workflow-selection">
   <link rel="stylesheet" href="workspace.css?v=split-views">
   <link rel="stylesheet" href="automation.css?v=workflow-library">
   <link rel="stylesheet" href="channels.css">
@@ -19,7 +19,7 @@
   <script defer src="channels.js"></script>
   <script defer src="intake-setup.js"></script>
   <script defer src="workflow-library.js"></script>
-  <script defer src="app.js?v=workflow-library"></script>
+  <script defer src="app.js?v=workflow-selection"></script>
 </head>
 <body>
   <p id="app-loading" class="app-loading" role="status">Открываем Ondo…</p>
@@ -177,7 +177,7 @@
   </dialog>
 
   <main id="auth-dialog" class="auth-screen" aria-labelledby="auth-title" hidden><div class="auth-slab"><a class="brand" href="./" aria-label="Ondo, главная"><span class="mark" aria-hidden="true"></span>ondo</a><div class="auth-card"><div class="dialog-head"><h1 id="auth-title">Вход в Ondo</h1></div>
-    <form id="auth-form" class="stack"><label id="auth-email-label">Электронная почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label><label id="auth-password-label">Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+    <form id="auth-form" class="stack"><div class="auth-template" id="auth-template" hidden><span id="auth-template-name"></span><button type="button" class="text-button" id="auth-template-clear">Сбросить выбор</button></div><label id="auth-email-label">Электронная почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label><label id="auth-password-label">Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
       <p class="error" data-error role="alert" hidden></p><p class="message" id="auth-message" role="status" hidden></p><button class="button primary" type="submit" id="auth-submit">Войти</button>
       <div class="actions"><button class="text-button" type="button" id="auth-switch">Создать аккаунт</button><button class="text-button" type="button" id="auth-reset">Забыли пароль?</button></div>
     </form></div><a class="back-link" href="./">← На главную</a></div>
