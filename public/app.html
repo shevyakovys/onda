@@ -6,18 +6,20 @@
   <meta name="theme-color" content="#0b0c0f">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Кабинет Ondo</title>
-  <link rel="stylesheet" href="app.css?v=guided-intake">
+  <link rel="stylesheet" href="app.css?v=workflow-library">
   <link rel="stylesheet" href="workspace.css?v=split-views">
-  <link rel="stylesheet" href="automation.css?v=guided-intake">
+  <link rel="stylesheet" href="automation.css?v=workflow-library">
   <link rel="stylesheet" href="channels.css">
   <link rel="stylesheet" href="intake-setup.css">
+  <link rel="stylesheet" href="workflow-library.css">
   <script defer src="config.js"></script>
   <script defer src="vendor/supabase.js"></script>
   <script defer src="workspace.js?v=split-views"></script>
-  <script defer src="automation.js?v=guided-intake"></script>
+  <script defer src="automation.js?v=workflow-library"></script>
   <script defer src="channels.js"></script>
   <script defer src="intake-setup.js"></script>
-  <script defer src="app.js?v=guided-intake"></script>
+  <script defer src="workflow-library.js"></script>
+  <script defer src="app.js?v=workflow-library"></script>
 </head>
 <body>
   <p id="app-loading" class="app-loading" role="status">Открываем Ondo…</p>
@@ -31,6 +33,10 @@
       </div>
 
       <nav class="side-nav" id="workspace-nav" aria-label="Рабочее место" hidden>
+        <button class="side-link" id="workflow-nav" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-7-7h14M5 5h10v10H5z"/></svg>
+          <span>Шаблоны приёма</span>
+        </button>
         <button class="side-link" id="intake-nav" type="button" aria-haspopup="dialog">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v4a2 2 0 0 0 2 2h8m-3-3 3 3-3 3M7 10v5h7"/></svg>
           <span>Сценарий приёма</span>
@@ -88,7 +94,7 @@
           </div>
 
           <section class="intake-overview" aria-labelledby="intake-overview-title">
-            <div class="intake-heading"><span class="automation-glyph" aria-hidden="true">↯</span><h2 id="intake-overview-title">Как Ondo принимает заявки</h2></div>
+            <div class="intake-heading"><span class="automation-glyph" aria-hidden="true">↯</span><h2 id="intake-overview-title">Как Ondo принимает заявки</h2><button type="button" class="button subtle" id="workflow-start" aria-haspopup="dialog">Шаблоны приёма <span aria-hidden="true">↗</span></button></div>
             <div class="intake-steps">
               <article><h3>Получить обращение</h3><p>Одна очередь для сайта, Telegram и Gmail.</p><button type="button" class="button subtle" id="channels-start" aria-haspopup="dialog">Каналы</button></article>
               <article class="intake-step-active"><h3>Уточнить запрос</h3><p id="intake-setup-summary">Клиент выбирает тему и отвечает на подходящие вопросы.</p><button type="button" class="button primary" id="intake-start" aria-haspopup="dialog">Сценарий формы <span aria-hidden="true">↗</span></button></article>

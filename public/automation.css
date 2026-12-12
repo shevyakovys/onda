@@ -105,8 +105,12 @@
 .auto-preview { padding: 11px 12px; border: 1px solid #534061; border-radius: 9px; background: #211b2c; }
 .auto-preview > summary { cursor: pointer; color: #e2d4ff; font-weight: 650; }
 .auto-preview > form { margin-top: 12px; }
+.auto-preview-answers { background: #191523; }
 .auto-preview-result { padding: 10px; border-radius: 7px; color: #e7dff0; background: #15121c; }
 .auto-preview-result .auto-facts { margin-bottom: 0; }
+.auto-preview-match { margin-top: 10px; padding: 8px 10px; border-left: 2px solid #a48ddc; background: #211a2d; }
+.auto-preview-match strong { color: #dbccfa; font-size: .79rem; }
+.auto-preview-match p { margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 480px) {
   .auto-facts { grid-template-columns: 1fr; }

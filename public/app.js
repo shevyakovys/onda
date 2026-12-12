@@ -9,6 +9,8 @@ const dateFormat = new Intl.DateTimeFormat("ru-RU", {
 const hash = new URLSearchParams(location.hash.slice(1));
 const query = new URLSearchParams(location.search);
 const initialAuthMode = query.get("mode") === "signup" ? "signup" : "login";
+const workflowTemplates = new Set(["services", "sales", "support"]);
+const requestedTemplate = query.get("template");
 const recoveryReturn = hash.get("type") === "recovery";
 const authLinkError = hash.has("error") || hash.has("error_code") || query.has("error");
 const cfg = window.ONDO_CONFIG;
@@ -33,6 +35,11 @@ let authReady = false;
 let workspaceLoading = false;
 let leadChannel;
 let leadRefreshTimer;
+let templateIntent = readLocal("ondo-workflow-intent", null);
+if (workflowTemplates.has(requestedTemplate)) {
+  templateIntent = { key: requestedTemplate, expiresAt: Date.now() + 86_400_000 };
+  writeLocal("ondo-workflow-intent", templateIntent);
+}
 
 function readLocal(key, fallback) {
   try {
@@ -245,12 +252,14 @@ async function loadWorkspaces(preferredId) {
     window.OndoChannels?.close();
     window.OndoWorkspace?.close();
     window.OndoIntakeSetup?.close();
+    window.OndoWorkflowLibrary?.close();
     watchLeadList(workspace?.id);
     ++fetchGeneration;
     leads = [];
     resetFilters();
   }
   renderAccount();
+  openRequestedWorkflow();
   await loadLeadList();
 }
 
@@ -541,16 +550,36 @@ function openAutomation() {
 
 function openIntakeSetup() {
   if (!workspace || !user) return;
-  const workspaceId = workspace.id;
   window.OndoIntakeSetup?.open({ client, workspace, user, notify,
-    refresh: (id, saved) => {
-      if (workspace?.id !== workspaceId || id !== workspaceId) return;
-      if (!saved) return loadWorkspaces(workspaceId);
-      Object.assign(workspace, saved);
-      renderAccount();
-    },
+    refresh: refreshIntakeSettings,
     openRules: openAutomation
   });
+}
+
+function refreshIntakeSettings(id, saved) {
+  if (workspace?.id !== id) return;
+  if (!saved) return loadWorkspaces(id);
+  Object.assign(workspace, saved);
+  renderAccount();
+}
+
+function openWorkflowLibrary(template) {
+  if (!workspace || !user) return;
+  window.OndoWorkflowLibrary?.open({ client, workspace, user, notify, template,
+    refresh: refreshIntakeSettings, openIntake: openIntakeSetup, openRules: openAutomation });
+}
+
+function openRequestedWorkflow() {
+  if (!workflowTemplates.has(templateIntent?.key) || templateIntent.expiresAt < Date.now() ||
+    !user || workspace?.owner_id !== user.id || authMode === "recovery" || !window.OndoWorkflowLibrary) return;
+  openWorkflowLibrary(templateIntent.key);
+  templateIntent = null;
+  writeLocal("ondo-workflow-intent", null);
+  const currentUrl = new URL(location.href);
+  if (currentUrl.searchParams.has("template")) {
+    currentUrl.searchParams.delete("template");
+    history.replaceState(history.state, "", currentUrl);
+  }
 }
 
 $("today").textContent = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
@@ -579,6 +608,7 @@ $("share-form").onclick = () => openWorkspacePanel("form");
 $("channels-nav").onclick = $("channels-start").onclick = openChannels;
 $("automation-nav").onclick = $("automation-start").onclick = openAutomation;
 $("intake-nav").onclick = $("intake-start").onclick = openIntakeSetup;
+$("workflow-nav").onclick = $("workflow-start").onclick = () => openWorkflowLibrary();
 $("search").oninput = $("source-filter").onchange = render;
 $("export").onclick = exportLeads;
 $("refresh").onclick = () => void loadLeadList();

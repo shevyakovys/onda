@@ -30,20 +30,21 @@ const scenarios = {
     topic: "Нужна поддержка",
     questions: [
       { label: "Что перестало работать?", sample: "Касса не печатает чеки", required: true },
-      { label: "Когда заметили проблему?", sample: "Сегодня утром" }
+      { label: "Как скоро нужна помощь?", sample: "На этой неделе", required: true }
     ],
     rule: "Запрос поддержки",
-    owner: "Дежурный специалист",
+    owner: "Техническая поддержка",
     status: "В работе",
-    due: "Через 1 час",
-    step: "Связаться с клиентом",
-    confirmation: "Запрос передан дежурному специалисту. Он свяжется с вами для уточнения."
+    due: "Через 4 часа",
+    step: "Уточнить обстоятельства проблемы",
+    confirmation: "Запрос передан команде поддержки. Мы свяжемся с вами для уточнения."
   }
 };
 
 const demoForm = document.getElementById("demo-form");
 const questions = document.getElementById("demo-questions");
 const formError = document.getElementById("demo-form-error");
+const tip = document.getElementById("demo-tip");
 const message = document.getElementById("demo-match");
 const result = document.getElementById("demo-result");
 const answerSection = document.getElementById("demo-answer-section");
@@ -76,6 +77,7 @@ function clearError() {
 
 function showTopic(topic) {
   activeTopic = topic;
+  tip.hidden = topic !== "support";
   questions.replaceChildren(...scenarios[topic].questions.map(question => {
     const label = document.createElement("label");
     const field = document.createElement("input");
@@ -126,11 +128,41 @@ demoForm.addEventListener("submit", event => {
     row.append(title, content);
     return [row];
   }));
-  for (const row of ruleRows) row.classList.toggle("rule-match", row.dataset.demoRule === activeTopic);
-  for (const [field, output] of Object.entries(resultFields)) output.textContent = scenario[field];
+  const urgent = activeTopic === "support" && answers.some(answer => answer.toLocaleLowerCase("ru-RU").includes("сегодня"));
+  const route = urgent ? {
+    ...scenario, rule: "Срочная поддержка", owner: "Дежурный поддержки", due: "Через 1 час", step: "Начать диагностику"
+  } : scenario;
+  const selectedRule = urgent ? "urgent" : activeTopic;
+  for (const row of ruleRows) row.classList.toggle("rule-match", row.dataset.demoRule === selectedRule);
+  for (const [field, output] of Object.entries(resultFields)) output.textContent = route[field];
   confirmationText.textContent = scenario.confirmation;
   result.hidden = false;
   answerSection.hidden = false;
   confirmation.hidden = false;
-  message.textContent = `Сработало правило «${scenario.rule}»`;
+  message.textContent = `Сработало правило «${route.rule}»`;
 });
+
+const templateOptions = document.getElementById("template-options");
+const templateChoices = templateOptions.querySelectorAll("input");
+const templateScenes = document.querySelectorAll("[data-template]");
+
+function showTemplate(template) {
+  for (const input of templateChoices) input.checked = input.value === template;
+  for (const scene of templateScenes) scene.hidden = scene.dataset.template !== template;
+}
+
+function showTemplateFromHash() {
+  const matching = Array.from(templateScenes).find(scene => `#${scene.id}` === location.hash);
+  if (matching) showTemplate(matching.dataset.template);
+}
+
+showTemplate("services");
+showTemplateFromHash();
+templateOptions.hidden = false;
+for (const choice of templateChoices) {
+  choice.addEventListener("change", () => { if (choice.checked) showTemplate(choice.value); });
+}
+for (const link of document.querySelectorAll("[data-show-template]")) {
+  link.addEventListener("click", () => showTemplate(link.dataset.showTemplate));
+}
+window.addEventListener("hashchange", showTemplateFromHash);
