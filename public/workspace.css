@@ -1,26 +1,35 @@
 .ondo-workspace {
-  --settings-ink: #1c2924;
-  --settings-muted: #52635a;
-  --settings-border: #dde4db;
-  --settings-forest: #163c32;
+  --settings-base: #0b0c0f;
+  --settings-panel: #15161a;
+  --settings-ink: #f1f0eb;
+  --settings-muted: #a9a7af;
+  --settings-accent: #a99bff;
+  --settings-violet: #25213b;
+  --settings-border: #303037;
+  --settings-control-border: #666471;
+  --settings-hover: #22232a;
+  --settings-gutter: clamp(20px, 5vw, 36px);
   box-sizing: border-box;
   inset: 0 0 0 auto;
   margin: 0;
-  width: min(100%, 560px);
+  width: min(100%, 570px);
   max-width: 100%;
   height: 100%;
   max-height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: clamp(20px, 5vw, 36px);
+  scroll-padding-block-start: 145px;
+  padding: 0 var(--settings-gutter) var(--settings-gutter);
   border: 0;
-  background: #f9faf5;
-  box-shadow: -16px 0 55px rgb(22 60 50 / 12%);
+  border-inline-start: 1px solid var(--settings-border);
+  background: var(--settings-panel);
+  box-shadow: -24px 0 72px rgb(0 0 0 / 48%);
   color: var(--settings-ink);
+  color-scheme: dark;
 }
 
 .ondo-workspace::backdrop {
-  background: rgb(17 33 26 / 40%);
+  background: rgb(4 4 7 / 73%);
 }
 
 .ondo-workspace *, .ondo-workspace *::before, .ondo-workspace *::after {
@@ -32,18 +41,46 @@
 }
 
 .ondo-workspace-header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
   display: flex;
   justify-content: space-between;
   align-items: start;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 16px;
+  margin: 0 calc(-1 * var(--settings-gutter)) 8px;
+  padding: var(--settings-gutter);
+  border-bottom: 1px solid var(--settings-border);
+  background: var(--settings-base);
+  color: var(--settings-ink);
 }
 
 .ondo-workspace-header h2 {
   margin: 0;
-  font-size: clamp(23px, 5vw, 30px);
-  line-height: 1.12;
-  letter-spacing: -.045em;
+  font-size: clamp(25px, 5vw, 34px);
+  line-height: 1.08;
+  letter-spacing: -.05em;
+  font-weight: 720;
+}
+
+.ondo-workspace-header > div {
+  min-width: 0;
+}
+
+.ondo-workspace-header .ondo-workspace-hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--settings-accent);
+}
+
+.ondo-workspace-header .ondo-workspace-button[data-variant="quiet"] {
+  border-color: var(--settings-control-border);
+  color: var(--settings-ink);
+}
+
+.ondo-workspace-header .ondo-workspace-button[data-variant="quiet"]:hover {
+  background: var(--settings-hover);
 }
 
 .ondo-workspace-hint {
@@ -60,7 +97,6 @@
 
 .ondo-workspace-controls {
   display: grid;
-  gap: 12px;
   min-width: 0;
   padding: 0;
   margin: 0;
@@ -69,22 +105,26 @@
 
 .ondo-workspace-section {
   display: grid;
-  gap: 10px;
-  padding: clamp(15px, 4vw, 20px);
-  background: #fff;
-  border: 1px solid var(--settings-border);
-  border-radius: 17px;
+  gap: 12px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--settings-border);
   min-width: 0;
+}
+
+.ondo-workspace-section:last-child {
+  border-bottom: 0;
 }
 
 .ondo-workspace-section h3 {
   margin: 0;
-  font-size: 16px;
-  letter-spacing: -.015em;
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  font-weight: 720;
 }
 
 .ondo-workspace-section > .ondo-workspace-hint {
-  margin-top: 0;
+  margin-top: -6px;
 }
 
 .ondo-workspace-line {
@@ -105,17 +145,22 @@
 
 .ondo-workspace-field input {
   width: 100%;
-  min-height: 42px;
-  border: 1px solid var(--settings-border);
-  border-radius: 9px;
-  padding: 9px 10px;
-  background: #fafbf8;
+  min-height: 44px;
+  border: 1px solid var(--settings-control-border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: var(--settings-base);
   color: var(--settings-ink);
   font: inherit;
   font-weight: 500;
 }
 
 .ondo-workspace-field input:read-only {
+  background: #1c1c24;
+  color: var(--settings-muted);
+}
+
+.ondo-workspace-field input::placeholder {
   color: var(--settings-muted);
 }
 
@@ -130,12 +175,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 42px;
-  padding: 8px 10px;
-  border: 1px solid var(--settings-border);
-  border-radius: 9px;
-  background: #fff;
-  color: var(--settings-forest);
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--settings-control-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--settings-ink);
   font: inherit;
   font-size: 13px;
   font-weight: 680;
@@ -150,63 +195,60 @@
 }
 
 .ondo-workspace-button[data-variant="primary"] {
-  background: var(--settings-forest);
-  border-color: var(--settings-forest);
-  color: #fff;
-  box-shadow: none;
+  background: var(--settings-accent);
+  border-color: var(--settings-accent);
+  color: #141124;
 }
 
 .ondo-workspace-button[data-variant="danger"] {
-  color: #8d392c;
-  border-color: #e6c6bd;
+  color: #f0acae;
+  border-color: #8d535c;
 }
 
 .ondo-workspace-button:not(:disabled):hover {
-  background: #edf3e6;
+  background: var(--settings-hover);
 }
 
 .ondo-workspace-button[data-variant="primary"]:not(:disabled):hover {
-  background: #245346;
-  transform: none;
+  background: #c3b9ff;
 }
 
 .ondo-workspace-button:disabled {
-  color: #5a6860;
   opacity: .63;
   cursor: default;
 }
 
 .ondo-workspace :focus-visible {
-  outline: 2px solid #477043;
+  outline: 2px solid var(--settings-accent);
   outline-offset: 3px;
 }
 
 .ondo-workspace-state, .ondo-workspace-role {
   justify-self: start;
   border-radius: 999px;
-  padding: 3px 8px;
-  background: #f2efe9;
-  color: #6a5942;
+  padding: 4px 9px;
+  background: #282830;
+  color: #d1cfd8;
   font-size: 12px;
 }
 
 .ondo-workspace-state[data-enabled="true"] {
-  background: #e9f1e2;
-  color: #285645;
+  background: var(--settings-violet);
+  color: #c6bbff;
 }
 
 .ondo-workspace-role {
   white-space: nowrap;
-  background: #ecf1e8;
-  color: #40594a;
+  color: var(--settings-muted);
 }
 
 .ondo-workspace-confirm, .ondo-workspace-notice {
   margin: 0;
   padding: 12px;
-  border-radius: 9px;
-  background: #f2f4ea;
-  color: var(--settings-forest);
+  border: 1px solid var(--settings-border);
+  border-radius: 10px;
+  background: var(--settings-violet);
+  color: var(--settings-ink);
   font-size: 13px;
 }
 
@@ -215,8 +257,9 @@
 }
 
 .ondo-workspace-notice[data-kind="error"] {
-  background: #f9ece8;
-  color: #8d392c;
+  border-color: #75464f;
+  background: #321f27;
+  color: #f0acae;
 }
 
 .ondo-workspace-confirm p {
@@ -243,6 +286,15 @@
 
 .ondo-workspace-member-id {
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .ondo-workspace {
+    border-inline-start: 0;
+  }
+  .ondo-workspace-field input {
+    font-size: 16px;
+  }
 }
 
 @media (max-width: 380px) {

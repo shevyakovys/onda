@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Кабинет Ondo</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="workspace.css">
+  <script defer src="config.js"></script>
+  <script defer src="vendor/supabase.js"></script>
+  <script defer src="workspace.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <p id="app-loading" class="app-loading" role="status">Открываем Ondo…</p>
+  <div class="app-frame" id="app-frame" hidden>
+    <aside class="sidebar" aria-label="Навигация Ondo">
+      <a class="brand" href="./" aria-label="Ondo, главная"><span class="mark" aria-hidden="true"></span><span>ondo</span></a>
+
+      <div class="space-select" id="workspace-label" hidden>
+        <span class="side-caption">ПРОСТРАНСТВО</span>
+        <label><span class="sr">Рабочее пространство</span><select id="workspaces"></select></label>
+      </div>
+
+      <nav class="side-nav" id="workspace-nav" aria-label="Рабочее место" hidden>
+        <a class="side-link active" href="#queue-title" aria-current="page">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14M3 9.5h14M3 14.5h9"/></svg>
+          <span>Входящий поток</span><span class="side-live" aria-hidden="true"></span>
+        </a>
+      </nav>
+
+      <div class="side-section" id="workspace-actions" hidden>
+        <span class="side-caption">НАСТРОЙКИ</span>
+        <button class="side-link" id="share-form" hidden type="button">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13.5v-10m0 0L6.5 7m3.5-3.5L13.5 7M4 10.5v5h12v-5"/></svg>
+          <span>Форма для клиентов</span>
+        </button>
+        <button class="side-link" id="settings" hidden type="button">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.2 2.8h3.6l.5 2a5.7 5.7 0 0 1 1.2.7l2-.5 1.8 3.1-1.5 1.4v1.4l1.5 1.4-1.8 3.1-2-.5a5.7 5.7 0 0 1-1.2.7l-.5 2H8.2l-.5-2a5.7 5.7 0 0 1-1.2-.7l-2 .5-1.8-3.1 1.5-1.4v-1.4L2.7 8.1l1.8-3.1 2 .5a5.7 5.7 0 0 1 1.2-.7l.5-2Z"/><circle cx="10" cy="10.2" r="2.2"/></svg>
+          <span>Настройки</span>
+        </button>
+      </div>
+
+      <div class="side-bottom">
+        <div class="account-row"><span class="account-avatar" aria-hidden="true">О</span><div class="account-copy"><strong>Аккаунт Ondo</strong><small id="account-email"></small></div><button class="sign-in" id="sign-in" type="button">Выйти</button></div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <section class="shell">
+        <p id="workspace-loading" class="queue-message" role="status" hidden>Загружаем пространства…</p>
+        <section class="welcome" id="welcome" hidden aria-labelledby="welcome-title">
+          <p class="overline">Рабочее пространство</p>
+          <h1 id="welcome-title">Создайте пространство для заявок</h1>
+          <p>У вашей команды будет общая очередь и своя ссылка для клиентов.</p>
+          <button class="button primary" id="first-workspace">Создать пространство</button>
+        </section>
+
+        <section id="workspace-view" aria-labelledby="page-title" hidden>
+          <div class="intro">
+            <div class="intro-copy"><p class="overline date-line"><span class="live-dot"></span><span id="today"></span></p>
+              <h1 id="page-title">Входящий поток</h1>
+              <p class="intro-sub">Следите за новыми обращениями, сроками и следующими шагами.</p>
+            </div>
+            <div class="actions intro-actions">
+              <button type="button" class="button subtle" id="refresh" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 8a6.3 6.3 0 0 0-11.2-2L3.5 8M3.5 4.5V8H7M4 12a6.3 6.3 0 0 0 11.2 2l1.3-2M16.5 15.5V12H13"/></svg>Обновить</button>
+              <button type="button" class="button primary" id="add-lead"><span class="plus">+</span> Новая заявка</button>
+            </div>
+          </div>
+
+          <div class="overview" aria-label="Сводка по заявкам">
+            <button class="pulse" type="button" data-filter="attention" aria-pressed="false">
+              <span class="pulse-top"><span class="pulse-kicker"><span class="pulse-dot"></span>Требуют внимания</span><span class="pulse-arrow" aria-hidden="true">↗</span></span>
+              <span class="pulse-main"><span class="metric" id="metric-attention">0</span><span class="pulse-copy"><small id="attention-label"></small></span></span>
+              <span class="pulse-foot"><span>Открыть список</span><span aria-hidden="true">→</span></span>
+            </button>
+            <div class="metric-pair">
+              <button class="stat" type="button" data-filter="work" aria-pressed="false">
+                <span class="stat-top"><span>В работе</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 1.5"/></svg></span>
+                <strong id="metric-work">0</strong><small>активных диалогов</small>
+              </button>
+              <button class="stat" type="button" data-filter="won" aria-pressed="false">
+                <span class="stat-top"><span>Успешно</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg></span>
+                <strong id="metric-won">0</strong><small>доведено до результата</small>
+              </button>
+            </div>
+          </div>
+
+          <section class="queue" id="queue" aria-labelledby="queue-title">
+            <div class="queue-heading">
+              <div><div class="queue-title-line"><h2 id="queue-title">Заявки</h2><span class="queue-total" id="result-count" aria-live="polite"></span></div></div>
+              <button type="button" class="button export" id="export"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0 3-3m-3 3L7 9M4 13v3h12v-3"/></svg>Экспорт CSV</button>
+            </div>
+            <div class="toolbar">
+              <div class="filters" id="filters" aria-label="Статус заявки">
+                <button type="button" data-filter="all" aria-pressed="true">Все</button>
+                <button type="button" data-filter="attention" aria-pressed="false">Требуют внимания</button>
+                <button type="button" data-filter="new" aria-pressed="false">Новые</button>
+                <button type="button" data-filter="work" aria-pressed="false">В работе</button>
+                <button type="button" data-filter="won" aria-pressed="false">Успешные</button>
+                <button type="button" data-filter="lost" aria-pressed="false">Закрытые</button>
+              </div>
+              <div class="inputs">
+                <label class="search"><span class="sr">Поиск по заявкам</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m12.5 12.5 4 4"/></svg><input id="search" type="search" placeholder="Найти заявку" maxlength="160"><kbd aria-hidden="true">/</kbd></label>
+                <label class="source-select"><span class="sr">Источник заявки</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M5.5 10h9M8 15h4"/></svg><select id="source-filter"><option value="">Все каналы</option></select></label>
+              </div>
+            </div>
+            <div class="list-labels" aria-hidden="true"><span>КЛИЕНТ / ОБРАЩЕНИЕ</span><span>КАНАЛ · СЛЕДУЮЩИЙ ШАГ</span><span>СТАТУС</span></div>
+            <p id="queue-message" class="queue-message" role="status" hidden></p>
+            <ul class="lead-list" id="lead-list" aria-label="Список заявок"></ul>
+          </section>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="lead-dialog" class="dialog drawer" aria-labelledby="lead-title">
+    <div class="dialog-head"><div><p class="overline" id="lead-origin"></p><h2 id="lead-title"></h2></div><button type="button" class="close" data-close aria-label="Закрыть">×</button></div>
+    <p id="lead-request" class="request"></p>
+    <div class="details-grid"><div><span>Контакт</span><strong id="lead-contact"></strong></div><div><span>Компания</span><strong id="lead-company"></strong></div></div>
+    <form id="lead-edit" class="stack"><div class="fields">
+      <label>Статус<select name="status" data-statuses></select></label><label>Ответственный<input name="owner" maxlength="120" placeholder="Имя"></label>
+      <label class="wide">Следующий шаг<input name="next_step" maxlength="300" placeholder="Например, отправить расчёт"></label>
+      <label>Срок<input name="due_at" type="datetime-local"></label><label>Сумма, ₽<input name="amount" type="number" min="0" max="999999999.99" step=".01"></label>
+    </div><p class="error" data-error role="alert" hidden></p><button class="button primary" type="submit">Сохранить изменения</button></form>
+    <section class="history" aria-labelledby="history-title"><h3 id="history-title">История заявки</h3>
+      <form class="stack" id="note-form"><label>Заметка<textarea name="note" rows="2" maxlength="1500" placeholder="Что уже сделано?" required></textarea></label><p class="error" data-error role="alert" hidden></p><button type="submit" class="button subtle">Добавить заметку</button></form><ul class="events" id="events" aria-live="polite"></ul>
+    </section>
+  </dialog>
+
+  <dialog id="new-dialog" class="dialog" aria-labelledby="new-title"><div class="dialog-head"><div><p class="overline">Новый контакт</p><h2 id="new-title">Добавить заявку</h2></div><button type="button" class="close" data-close aria-label="Закрыть">×</button></div>
+    <form id="new-form" class="stack"><div class="fields">
+      <label>Имя клиента<input name="name" maxlength="120" required autofocus></label><label>Компания<input name="company" maxlength="160"></label>
+      <label>Контакт<input name="contact" maxlength="160" placeholder="Почта или телефон"></label><label>Канал<select name="source" data-sources></select></label>
+      <label class="wide">Обращение<textarea name="request" maxlength="2000" rows="3" required></textarea></label>
+      <label>Ответственный<input name="owner" maxlength="120"></label><label>Сумма, ₽<input name="amount" type="number" min="0" max="999999999.99" step=".01"></label>
+    </div><p class="error" data-error role="alert" hidden></p><button class="button primary" type="submit">Добавить заявку</button></form>
+  </dialog>
+
+  <main id="auth-dialog" class="auth-screen" aria-labelledby="auth-title" hidden><div class="auth-slab"><a class="brand" href="./" aria-label="Ondo, главная"><span class="mark" aria-hidden="true"></span>ondo</a><div class="auth-card"><div class="dialog-head"><h1 id="auth-title">Вход в Ondo</h1></div>
+    <form id="auth-form" class="stack"><label id="auth-email-label">Электронная почта<input type="email" name="email" autocomplete="email" maxlength="254" required></label><label id="auth-password-label">Пароль<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+      <p class="error" data-error role="alert" hidden></p><p class="message" id="auth-message" role="status" hidden></p><button class="button primary" type="submit" id="auth-submit">Войти</button>
+      <div class="actions"><button class="text-button" type="button" id="auth-switch">Создать аккаунт</button><button class="text-button" type="button" id="auth-reset">Забыли пароль?</button></div>
+    </form></div><a class="back-link" href="./">← На главную</a></div>
+  </main>
+
+  <dialog id="create-dialog" class="dialog" aria-labelledby="create-title"><div class="dialog-head"><div><p class="overline">Новая команда</p><h2 id="create-title">Пространство</h2></div><button type="button" class="close" data-close aria-label="Закрыть">×</button></div>
+    <form id="create-form" class="stack"><label>Название компании<input name="name" maxlength="100" required autofocus></label><p class="error" data-error role="alert" hidden></p><button class="button primary" type="submit">Создать пространство</button></form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <template id="lead-item"><li><button type="button" class="lead-item">
+    <span class="initials" aria-hidden="true"></span><span class="lead-main"><span class="lead-name-row"><strong></strong><span class="lead-date"></span></span><span class="lead-request"></span><small></small></span>
+    <span class="lead-end"><span class="lead-next"></span><span class="badge"></span></span><span class="chevron" aria-hidden="true">↗</span>
+  </button></li></template>
+</body>
+</html>

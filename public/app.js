@@ -3,17 +3,14 @@
 const $ = id => document.getElementById(id);
 const SOURCE_NAMES = ["Сайт", "Телефон", "Telegram", "Почта", "Другое"];
 const STATUSES = { new: "Новая", work: "В работе", won: "Успешно", lost: "Закрыта" };
-const SAMPLE = [
-  ["Мария Иванова", "Нужен сайт для записи клиентов", "Сайт", "new", 85000, "Уточнить число филиалов"],
-  ["Илья Петров", "Записаться на консультацию", "Телефон", "new", 5000, "Предложить время"],
-  ["Анна Смирнова", "Уточнить стоимость интеграции", "Telegram", "new", 120000, ""],
-  ["Денис Козлов", "Обсудить обслуживание на год", "Почта", "work", 48000, "Отправить смету"],
-  ["Ольга Волкова", "Перенести запись на пятницу", "Телефон", "work", 0, "Подтвердить новое время"],
-  ["Роман Беляев", "Получить расчёт стоимости", "Сайт", "won", 25000, ""]
-];
 const dateFormat = new Intl.DateTimeFormat("ru-RU", {
   day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
 });
+const hash = new URLSearchParams(location.hash.slice(1));
+const query = new URLSearchParams(location.search);
+const initialAuthMode = query.get("mode") === "signup" ? "signup" : "login";
+const recoveryReturn = hash.get("type") === "recovery";
+const authLinkError = hash.has("error") || hash.has("error_code") || query.has("error");
 const cfg = window.ONDO_CONFIG;
 const client = cfg?.url && cfg.key && window.supabase
   ? window.supabase.createClient(cfg.url, cfg.key)
@@ -32,7 +29,8 @@ let eventsGeneration = 0;
 let toastTimer;
 let authMode = "login";
 let authBusy = false;
-let authRequested = false;
+let authReady = false;
+let workspaceLoading = false;
 
 function readLocal(key, fallback) {
   try {
@@ -46,21 +44,8 @@ function writeLocal(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    notify("Браузер заблокировал сохранение демо-данных");
+    // The workspace still works when local preferences cannot be saved.
   }
-}
-
-function demoLeads() {
-  const saved = readLocal("ondo-leads", null);
-  if (Array.isArray(saved)) {
-    return saved.filter(row => row && Object.hasOwn(STATUSES, row.status));
-  }
-  return SAMPLE.map(([name, request, source, status, amount, next_step], index) => ({
-    id: String(index + 1), name, request, source, status, amount, next_step,
-    owner: index % 2 ? "Александр" : "", company: "", contact: "",
-    created_at: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(),
-    due_at: index === 3 ? new Date(Date.now() - 3_600_000).toISOString() : null
-  }));
 }
 
 function option(value, label) {
@@ -137,7 +122,8 @@ function renderLead(lead, now) {
   node.querySelector(".initials").textContent = lead.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
   node.querySelector("strong").textContent = lead.name;
   node.querySelector(".lead-request").textContent = lead.request;
-  node.querySelector("small").textContent = [lead.source, lead.owner, lead.next_step].filter(Boolean).join(" · ");
+  node.querySelector("small").textContent = [lead.source, lead.owner].filter(Boolean).join(" · ");
+  node.querySelector(".lead-next").textContent = lead.next_step || "—";
   const badge = node.querySelector(".badge");
   badge.textContent = STATUSES[lead.status];
   badge.dataset.status = lead.status;
@@ -148,7 +134,7 @@ function renderLead(lead, now) {
   } else {
     date.textContent = lead.due_at && isOpen(lead)
       ? "До " + formatDate(lead.due_at)
-      : formatDate(lead.created_at, lead.date || "");
+      : formatDate(lead.created_at);
   }
   node.querySelector("button").addEventListener("click", () => openLead(lead));
   return node;
@@ -157,7 +143,7 @@ function renderLead(lead, now) {
 async function loadLeadList() {
   const generation = ++fetchGeneration;
   if (!user || !workspace) {
-    leads = user ? [] : demoLeads();
+    leads = [];
     queueState = "";
     render();
     return;
@@ -187,8 +173,13 @@ async function loadLeadList() {
 }
 
 function renderAccount() {
-  $("demo-tag").hidden = Boolean(user);
-  $("sign-in").textContent = user ? "Выйти" : "Войти";
+  const showCabin = authReady && Boolean(user) && authMode !== "recovery";
+  $("app-loading").hidden = authReady;
+  $("auth-dialog").hidden = !authReady || showCabin;
+  $("app-frame").hidden = !showCabin;
+  $("account-email").textContent = user?.email || "";
+  $("workspace-nav").hidden = !workspace;
+  $("workspace-actions").hidden = !workspace;
   $("settings").hidden = !workspace;
   $("share-form").hidden = !workspace;
   $("refresh").hidden = !workspace;
@@ -198,8 +189,9 @@ function renderAccount() {
   );
   if (workspace) $("workspaces").value = workspace.id;
   $("workspace-label").hidden = !workspace;
-  $("welcome").hidden = !user || Boolean(workspace);
-  $("workspace-view").hidden = Boolean(user && !workspace);
+  $("workspace-loading").hidden = !showCabin || !workspaceLoading;
+  $("welcome").hidden = !showCabin || workspaceLoading || Boolean(workspace);
+  $("workspace-view").hidden = !showCabin || !workspace;
 }
 
 async function loadWorkspaces(preferredId) {
@@ -207,10 +199,12 @@ async function loadWorkspaces(preferredId) {
   const generation = ++accountGeneration;
   const { data, error } = await client.from("workspaces").select("*").order("name");
   if (generation !== accountGeneration) return;
+  workspaceLoading = false;
   if (error) {
     $("welcome-title").textContent = "Рабочие пространства не загрузились";
     $("first-workspace").textContent = "Повторить";
     $("first-workspace").dataset.retry = "true";
+    renderAccount();
     notify("Проверьте соединение и повторите загрузку");
     return;
   }
@@ -230,20 +224,34 @@ async function loadWorkspaces(preferredId) {
   await loadLeadList();
 }
 
-function onSession(session) {
+function onSession(session, event) {
   const nextUser = session?.user ?? null;
-  if (nextUser?.id === user?.id) return;
-  ++accountGeneration;
-  ++fetchGeneration;
-  user = nextUser;
-  workspace = null;
-  workspaces = [];
-  leads = [];
-  for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
-  resetFilters();
-  renderAccount();
-  if (user) void loadWorkspaces();
-  else void loadLeadList();
+  const first = !authReady;
+  const changed = nextUser?.id !== user?.id;
+  authReady = true;
+  if (first || changed) workspaceLoading = Boolean(nextUser);
+
+  if (changed) {
+    ++accountGeneration;
+    ++fetchGeneration;
+    user = nextUser;
+    workspace = null;
+    workspaces = [];
+    leads = [];
+    for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
+    resetFilters();
+  }
+
+  if (nextUser && (event === "PASSWORD_RECOVERY" || (first && recoveryReturn))) {
+    enterAuth("recovery");
+  } else if (first || changed) {
+    enterAuth(nextUser ? "login" : initialAuthMode, !nextUser);
+    if (!nextUser && authLinkError) {
+      setMessage($("auth-form").querySelector("[data-error]"), "Ссылка истекла или уже использована. Запросите новую через «Забыли пароль?» или повторите регистрацию.");
+    }
+  }
+
+  if (nextUser && (first || changed)) void loadWorkspaces();
 }
 
 function resetFilters() {
@@ -257,7 +265,7 @@ function setMessage(element, message) {
   element.hidden = !message;
 }
 
-function enterAuth(mode) {
+function enterAuth(mode, focus = true) {
   authMode = mode;
   const signup = mode === "signup";
   const reset = mode === "reset";
@@ -277,7 +285,11 @@ function enterAuth(mode) {
   $("auth-reset").hidden = reset || recovery;
   setMessage($("auth-form").querySelector("[data-error]"), "");
   setMessage($("auth-message"), "");
-  if (!$("auth-dialog").open) $("auth-dialog").showModal();
+  renderAccount();
+  if (focus && !$("auth-dialog").hidden) {
+    const field = recovery ? password : $("auth-form").elements.email;
+    field.focus();
+  }
 }
 
 async function submitAuth(event) {
@@ -288,7 +300,7 @@ async function submitAuth(event) {
   const values = new FormData(form);
   const email = String(values.get("email") || "").trim();
   const password = String(values.get("password") || "");
-  const redirect = new URL(location.pathname, location.origin).href;
+  const redirect = new URL("./", location.href).href;
   const errorTarget = form.querySelector("[data-error]");
   setMessage(errorTarget, "");
   setMessage($("auth-message"), "");
@@ -311,7 +323,7 @@ async function submitAuth(event) {
       const { error } = await client.auth.updateUser({ password });
       if (error) setMessage(errorTarget, "Пароль не сохранён. Проверьте требования к паролю и попробуйте снова.");
       else {
-        $("auth-dialog").close();
+        enterAuth("login", false);
         notify("Пароль сохранён");
       }
     }
@@ -354,13 +366,9 @@ async function addLead(data, form) {
   if (!values.name || !values.request) throw new Error("Missing required field");
   values.amount = Number(data.get("amount") || 0);
   values.status = "new";
-  if (user && workspace) {
-    const { error } = await client.from("leads").insert({ ...values, workspace_id: workspace.id });
-    if (error) throw error;
-  } else if (!user) {
-    leads = [{ ...values, id: crypto.randomUUID(), created_at: new Date().toISOString() }, ...leads];
-    writeLocal("ondo-leads", leads);
-  }
+  if (!user || !workspace) throw new Error("Workspace unavailable");
+  const { error } = await client.from("leads").insert({ ...values, workspace_id: workspace.id });
+  if (error) throw error;
   form.reset();
   $("new-dialog").close();
   resetFilters();
@@ -371,7 +379,7 @@ async function addLead(data, form) {
 function openLead(lead) {
   selected = lead;
   $("lead-title").textContent = lead.name;
-  $("lead-origin").textContent = [lead.source, formatDate(lead.created_at, lead.date)].filter(Boolean).join(" · ");
+  $("lead-origin").textContent = [lead.source, formatDate(lead.created_at)].filter(Boolean).join(" · ");
   $("lead-request").textContent = lead.request;
   $("lead-contact").textContent = lead.contact || "Не указан";
   $("lead-company").textContent = lead.company || "Не указана";
@@ -387,19 +395,15 @@ function openLead(lead) {
 
 async function loadEvents(lead) {
   const generation = ++eventsGeneration;
-  let events = lead.events || [];
-  if (user && workspace) {
-    $("events").textContent = "Загружаем историю…";
-    const { data, error } = await client.from("lead_events").select("*").eq("workspace_id", workspace.id)
-      .eq("lead_id", lead.id).order("created_at", { ascending: false }).limit(50);
-    if (generation !== eventsGeneration) return;
-    if (error) {
-      $("events").textContent = "История не загрузилась. Откройте заявку снова.";
-      return;
-    }
-    events = data;
+  if (!user || !workspace) return;
+  $("events").textContent = "Загружаем историю…";
+  const { data: events, error } = await client.from("lead_events").select("*").eq("workspace_id", workspace.id)
+    .eq("lead_id", lead.id).order("created_at", { ascending: false }).limit(50);
+  if (generation !== eventsGeneration) return;
+  if (error) {
+    $("events").textContent = "История не загрузилась. Откройте заявку снова.";
+    return;
   }
-  if (!events.length) events = [{ kind: "created", created_at: lead.created_at }];
   $("events").replaceChildren(...events.map(event => {
     const entry = document.createElement("li");
     let title = "Заявка создана";
@@ -419,19 +423,10 @@ async function saveLead(data) {
   const lead = selected;
   if (!lead) return;
   const values = { ...fields(data, ["status", "owner", "next_step"]), ...dateAndAmount(data) };
-  if (user && workspace) {
-    const { data: updated, error } = await client.from("leads").update(values)
-      .eq("id", lead.id).eq("workspace_id", workspace.id).select("id").single();
-    if (error || !updated) throw error || new Error("Lead unavailable");
-  } else if (!user) {
-    const latest = leads.find(row => row.id === lead.id) || lead;
-    if (latest.status !== values.status) {
-      latest.events = [{ kind: "status_changed", new_status: values.status, created_at: new Date().toISOString() }, ...(latest.events || [])];
-    }
-    Object.assign(latest, values);
-    lead.events = latest.events;
-    writeLocal("ondo-leads", leads);
-  }
+  if (!user || !workspace) throw new Error("Workspace unavailable");
+  const { data: updated, error } = await client.from("leads").update(values)
+    .eq("id", lead.id).eq("workspace_id", workspace.id).select("id").single();
+  if (error || !updated) throw error || new Error("Lead unavailable");
   if (selected === lead) {
     Object.assign(lead, values);
     setMessage($("lead-edit").querySelector("[data-error]"), "");
@@ -445,15 +440,9 @@ async function saveNote(data, form) {
   const lead = selected;
   const note = String(data.get("note") || "").trim();
   if (!lead || !note) throw new Error("Empty note");
-  if (user && workspace) {
-    const { error } = await client.rpc("add_lead_note", { p_lead_id: lead.id, p_note: note });
-    if (error) throw error;
-  } else if (!user) {
-    const latest = leads.find(row => row.id === lead.id) || lead;
-    latest.events = [{ kind: "note", note, created_at: new Date().toISOString() }, ...(latest.events || [])];
-    lead.events = latest.events;
-    writeLocal("ondo-leads", leads);
-  }
+  if (!user || !workspace) throw new Error("Workspace unavailable");
+  const { error } = await client.rpc("add_lead_note", { p_lead_id: lead.id, p_note: note });
+  if (error) throw error;
   if (selected === lead) {
     form.reset();
     await loadEvents(lead);
@@ -535,14 +524,15 @@ $("workspaces").onchange = () => {
   }
 };
 $("sign-in").onclick = async () => {
-  if (!client) {
-    notify("Облачный кабинет пока недоступен. Демо можно открыть без входа.");
-  } else if (user) {
+  if (!user) return;
+  $("sign-in").disabled = true;
+  try {
     const { error } = await client.auth.signOut({ scope: "local" });
-    if (error) notify("Не удалось выйти. Попробуйте снова.");
-  } else {
-    authRequested = true;
-    enterAuth("login");
+    if (error) throw error;
+    location.assign(new URL("./", location.href));
+  } catch {
+    $("sign-in").disabled = false;
+    notify("Не удалось выйти. Попробуйте снова.");
   }
 };
 $("auth-switch").onclick = () => { if (!authBusy) enterAuth(authMode === "login" ? "signup" : "login"); };
@@ -565,10 +555,12 @@ void loadLeadList();
 
 if (client) {
   client.auth.onAuthStateChange((event, session) => {
-    setTimeout(() => {
-      onSession(session);
-      if (event === "PASSWORD_RECOVERY") enterAuth("recovery");
-      else if (event === "SIGNED_IN" && authRequested) $("auth-dialog").close();
-    }, 0);
+    setTimeout(() => onSession(session, event), 0);
   });
+} else {
+  authReady = true;
+  enterAuth(initialAuthMode, false);
+  $("auth-submit").disabled = true;
+  setMessage($("auth-form").querySelector("[data-error]"), "Сервис входа недоступен. Обновите страницу через несколько секунд.");
 }
+
