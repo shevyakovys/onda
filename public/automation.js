@@ -39,9 +39,10 @@
       ...options.map(([value, label]) => new Option(label, value)));
   }
 
-  function ruleFacts(rule) {
+  function ruleFacts(rule, topicNames) {
     const conditions = [
       rule.source && `Канал «${rule.source}»`,
+      rule.intake_topic_id && `Тема формы «${topicNames.get(rule.intake_topic_id) || "недоступна"}»`,
       rule.keyword && `В тексте есть «${rule.keyword}»`
     ].filter(Boolean);
     const actions = [
@@ -64,11 +65,16 @@
     if (!client || !workspace?.id || !user?.id) return;
     close();
     const isOwner = workspace.owner_id === user.id;
+    const topicNames = new Map((workspace.intake_topics || []).map(topic => [topic.id, topic.label]));
+    const firstTopic = topicNames.entries().next().value;
+    const template = firstTopic ? { ...example, name: firstTopic[1], keyword: null, intake_topic_id: firstTopic[0],
+      next_step: "Связаться с клиентом по указанному контакту" } : example;
     let rules = [];
     let editing = null;
     let returnTarget;
     let saving = false;
     let listGeneration = 0;
+    let previewVersion = 0;
 
     const heading = element("h2", { id: "automation-title" }, "Автоматизация");
     const dismissal = element("button", { class: "close", type: "button", "aria-label": "Закрыть", autofocus: "" }, "×");
@@ -81,16 +87,31 @@
     add.hidden = !isOwner;
     retry.hidden = true;
 
-    const exampleButton = button("Взять за основу", "subtle", () => openEditor(null, exampleButton, example));
+    const exampleButton = button("Взять за основу", "subtle", () => openEditor(null, exampleButton, template));
     exampleButton.hidden = !isOwner;
     const empty = element("section", { class: "auto-example", hidden: "" },
       element("div", { class: "auto-example-head" },
         element("p", { class: "auto-tag" }, "Пример правила"),
-        element("h3", {}, example.name)),
-      ruleFacts(example), exampleButton);
+        element("h3", {}, template.name)),
+      ruleFacts(template, topicNames), exampleButton);
+
+    const previewSource = select("source", "Выберите канал", sources.map(item => [item, item]));
+    previewSource.required = true;
+    previewSource.value = "Сайт";
+    const previewTopic = select("topic", "Без темы", [...topicNames]);
+    const previewMessage = element("textarea", { name: "message", maxlength: "4000", rows: "2", placeholder: "Например, нужно рассчитать стоимость работ" });
+    const previewButton = element("button", { class: "button subtle", type: "submit" }, "Проверить правила");
+    const previewResult = element("div", { class: "auto-preview-result", role: "status", hidden: "" });
+    const previewForm = element("form", { class: "stack" },
+      element("p", { class: "auto-caption" }, "Ondo применит к примеру сохранённые правила и покажет результат без создания заявки."),
+      element("div", { class: "fields" }, field("Канал", previewSource), field("Тема формы", previewTopic),
+        field("Текст обращения", previewMessage, true)), previewButton, previewResult);
+    const preview = element("details", { class: "auto-preview" },
+      element("summary", {}, "Предпросмотр обработки"), previewForm);
 
     const overview = element("section", { class: "auto-overview", "aria-label": "Правила обработки" },
-      element("p", { class: "auto-copy" }, "Ondo проверяет правила при поступлении заявки с формы или при добавлении вручную. Срабатывает первое подходящее правило в списке."),
+      element("p", { class: "auto-copy" }, "При поступлении заявки Ondo проверяет её канал, тему формы и текст. Срабатывает первое подходящее правило."),
+      preview,
       element("div", { class: "auto-toolbar" },
         element("p", { class: "auto-caption" }, isOwner ? "Порядок выполнения по возрастанию приоритета." : "Правила настраивает владелец пространства."), add),
       notice, retry, list, empty);
@@ -98,6 +119,7 @@
     const name = input("name", { maxlength: "100", required: "", placeholder: "Например, Запрос расчёта" });
     const priority = input("priority", { type: "number", min: "1", max: "1000", step: "1", required: "" });
     const source = select("source", "Любой канал", sources.map(item => [item, item]));
+    const topic = select("intake_topic_id", "Любая тема", [...topicNames]);
     const keyword = input("keyword", { maxlength: "120", placeholder: "Например, стоимость" });
     const owner = input("assign_owner", { maxlength: "120", placeholder: "Имя сотрудника или название роли" });
     const status = select("assign_status", "Оставить исходный", Object.entries(statuses));
@@ -111,8 +133,8 @@
       editorHeading,
       element("div", { class: "fields" }, field("Название правила", name), field("Приоритет (1–1000)", priority)),
       element("fieldset", { class: "auto-group" }, element("legend", {}, "Если"),
-        element("p", { class: "auto-caption" }, "Укажите канал, фразу или оба условия. Когда указаны оба, должны совпасть канал и фраза. Пустые условия подходят любым заявкам."),
-        element("div", { class: "fields" }, field("Канал", source), field("Фраза в тексте заявки", keyword))),
+        element("p", { class: "auto-caption" }, "Все указанные условия должны совпасть. Тема относится к форме на сайте. Пустые условия подходят любым заявкам."),
+        element("div", { class: "fields" }, field("Канал", source), field("Тема формы", topic), field("Фраза в тексте заявки", keyword, true))),
       element("fieldset", { class: "auto-group" }, element("legend", {}, "То"),
         element("p", { class: "auto-caption" }, "Укажите хотя бы одно действие. Ответственный, заданный вручную при создании заявки, сохраняется."),
         element("div", { class: "fields" },
@@ -140,14 +162,60 @@
       validation.hidden = !text;
     }
 
+    function syncTopic(channel, control) {
+      control.disabled = Boolean(channel && channel !== "Сайт") || control.options.length < 2;
+      if (control.disabled) control.value = "";
+    }
+
+    syncTopic(previewSource.value, previewTopic);
+    previewSource.addEventListener("change", () => syncTopic(previewSource.value, previewTopic));
+    source.addEventListener("change", () => syncTopic(source.value, topic));
+    previewForm.addEventListener("input", () => {
+      ++previewVersion;
+      previewResult.hidden = true;
+    });
+    previewForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (previewButton.disabled) return;
+      const version = previewVersion;
+      previewButton.disabled = true;
+      previewResult.hidden = true;
+      const request = previewMessage.value.trim();
+      try {
+        const { data: result, error } = await client.rpc("preview_intake_rule", {
+          p_workspace_id: workspace.id, p_source: previewSource.value, p_request: request,
+          p_topic_id: previewTopic.value || null
+        });
+        if (error) throw error;
+        if (!dialog.open || version !== previewVersion) return;
+        previewResult.replaceChildren(result
+          ? element("div", {}, element("strong", {}, result.name),
+            element("p", { class: "auto-caption" }, `Первое совпадение, приоритет ${result.priority}`), ruleFacts(result, topicNames))
+          : document.createTextNode("Подходящего правила нет. Заявка поступит со статусом «Новая»."));
+        previewResult.hidden = false;
+      } catch {
+        if (!dialog.open || version !== previewVersion) return;
+        previewResult.textContent = "Предпросмотр не загрузился. Повторите проверку.";
+        previewResult.hidden = false;
+      } finally {
+        previewButton.disabled = false;
+      }
+    });
+
     function openEditor(rule, trigger, preset = {}) {
       editing = rule;
       returnTarget = trigger;
       const values = rule ?? preset;
       form.reset();
+      topic.replaceChildren(new Option("Любая тема", ""), ...[...topicNames].map(([id, label]) => new Option(label, id)));
+      if (values.intake_topic_id && !topicNames.has(values.intake_topic_id)) {
+        topic.add(new Option("Удалённая тема", values.intake_topic_id));
+      }
       for (const control of [name, source, keyword, owner, status, due, next]) {
         control.value = values[control.name] ?? "";
       }
+      topic.value = values.intake_topic_id || "";
+      syncTopic(source.value, topic);
       priority.value = rule?.priority ?? Math.min(1000, (rules.at(-1)?.priority ?? 0) + 10);
       editorHeading.textContent = rule ? "Изменить правило" : "Новое правило";
       setValidation("");
@@ -169,7 +237,7 @@
         element("div", { class: "auto-rule-head" },
           element("div", {}, element("h3", {}, rule.name), element("p", { class: "auto-caption" }, `Приоритет ${rule.priority}`)),
           state),
-        ruleFacts(rule));
+        ruleFacts(rule, topicNames));
       if (isOwner) {
         const edit = button("Изменить", "subtle", () => openEditor(rule, edit));
         edit.dataset.editRule = rule.id;
@@ -250,6 +318,7 @@
         name: value("name"),
         priority: Number(value("priority")),
         source: value("source") || null,
+        intake_topic_id: value("intake_topic_id") || null,
         keyword: value("keyword") || null,
         assign_owner: value("assign_owner") || null,
         assign_status: value("assign_status") || null,

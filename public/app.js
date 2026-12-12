@@ -104,7 +104,7 @@ function render() {
     const matchesStatus = filter === "all" || lead.status === filter ||
       (filter === "automated" && lead.automation_rule_name) ||
       (filter === "attention" && (lead.status === "new" || isLate(lead, now)));
-    const fields = [lead.name, lead.company, lead.contact, lead.request, lead.owner, lead.next_step, lead.automation_rule_name];
+    const fields = [lead.name, lead.company, lead.contact, lead.request, lead.owner, lead.next_step, lead.automation_rule_name, lead.intake_topic];
     return matchesStatus && (!source || lead.source === source) &&
       fields.join(" ").toLocaleLowerCase("ru").includes(query);
   });
@@ -125,7 +125,7 @@ function renderLead(lead, now) {
   node.querySelector(".initials").textContent = lead.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
   node.querySelector("strong").textContent = lead.name;
   node.querySelector(".lead-request").textContent = lead.request;
-  node.querySelector("small").textContent = [lead.source, lead.owner].filter(Boolean).join(" · ");
+  node.querySelector("small").textContent = [lead.source, lead.intake_topic, lead.owner].filter(Boolean).join(" · ");
   node.querySelector(".lead-next").textContent = lead.next_step || "—";
   node.querySelector(".automation-badge").hidden = !lead.automation_rule_name;
   const badge = node.querySelector(".badge");
@@ -214,6 +214,9 @@ function renderAccount() {
   $("workspace-loading").hidden = !showCabin || !workspaceLoading;
   $("welcome").hidden = !showCabin || workspaceLoading || Boolean(workspace);
   $("workspace-view").hidden = !showCabin || !workspace;
+  $("intake-setup-summary").textContent = workspace?.intake_topics?.length
+    ? "Сценарий включён. Клиент видит вопросы по выбранной теме."
+    : "Добавьте темы и уточняющие вопросы для клиентов сайта.";
 }
 
 async function loadWorkspaces(preferredId) {
@@ -241,6 +244,7 @@ async function loadWorkspaces(preferredId) {
     window.OndoAutomation?.close();
     window.OndoChannels?.close();
     window.OndoWorkspace?.close();
+    window.OndoIntakeSetup?.close();
     watchLeadList(workspace?.id);
     ++fetchGeneration;
     leads = [];
@@ -408,6 +412,18 @@ function openLead(lead) {
   $("lead-title").textContent = lead.name;
   $("lead-origin").textContent = [lead.source, formatDate(lead.created_at)].filter(Boolean).join(" · ");
   $("lead-request").textContent = lead.request;
+  $("lead-intake").hidden = !lead.intake_topic;
+  $("lead-intake-title").textContent = lead.intake_topic || "";
+  const answers = (lead.intake_answers || []).map(({ label, value }) => {
+    const question = document.createElement("dt");
+    question.textContent = label;
+    const response = document.createElement("dd");
+    response.textContent = value;
+    const row = document.createElement("div");
+    row.append(question, response);
+    return row;
+  });
+  $("lead-answers").replaceChildren(...answers);
   setMessage($("lead-automation"), lead.automation_rule_name ? "Применено правило «" + lead.automation_rule_name + "»" : "");
   $("lead-contact").textContent = lead.contact || "Не указан";
   $("lead-company").textContent = lead.company || "Не указана";
@@ -523,6 +539,20 @@ function openAutomation() {
   }
 }
 
+function openIntakeSetup() {
+  if (!workspace || !user) return;
+  const workspaceId = workspace.id;
+  window.OndoIntakeSetup?.open({ client, workspace, user, notify,
+    refresh: (id, saved) => {
+      if (workspace?.id !== workspaceId || id !== workspaceId) return;
+      if (!saved) return loadWorkspaces(workspaceId);
+      Object.assign(workspace, saved);
+      renderAccount();
+    },
+    openRules: openAutomation
+  });
+}
+
 $("today").textContent = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 for (const select of document.querySelectorAll("[data-sources], #source-filter")) {
   SOURCE_NAMES.forEach(name => select.add(option(name, name)));
@@ -548,6 +578,7 @@ $("settings").onclick = () => openWorkspacePanel("settings");
 $("share-form").onclick = () => openWorkspacePanel("form");
 $("channels-nav").onclick = $("channels-start").onclick = openChannels;
 $("automation-nav").onclick = $("automation-start").onclick = openAutomation;
+$("intake-nav").onclick = $("intake-start").onclick = openIntakeSetup;
 $("search").oninput = $("source-filter").onchange = render;
 $("export").onclick = exportLeads;
 $("refresh").onclick = () => void loadLeadList();

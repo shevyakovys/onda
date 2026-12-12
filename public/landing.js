@@ -13,63 +13,124 @@ if (authReturn) {
 }
 
 const scenarios = {
-  estimate: { source: "Сайт", request: "Нужна смета на работы для двух филиалов." },
-  urgent: { source: "Телефон", request: "Срочно нужна помощь, оборудование перестало работать." },
-  email: { source: "Почта", request: "Добрый день! Пришлите, пожалуйста, условия обслуживания." }
+  estimate: {
+    topic: "Запросить смету",
+    questions: [
+      { label: "Что нужно рассчитать?", sample: "Монтаж оборудования в двух филиалах", required: true },
+      { label: "Когда планируете начать?", sample: "В следующем месяце" }
+    ],
+    rule: "Расчёт стоимости",
+    owner: "Отдел расчётов",
+    status: "В работе",
+    due: "Через 4 часа",
+    step: "Подготовить смету",
+    confirmation: "Спасибо! Мы получили параметры проекта и начнём расчёт."
+  },
+  support: {
+    topic: "Нужна поддержка",
+    questions: [
+      { label: "Что перестало работать?", sample: "Касса не печатает чеки", required: true },
+      { label: "Когда заметили проблему?", sample: "Сегодня утром" }
+    ],
+    rule: "Запрос поддержки",
+    owner: "Дежурный специалист",
+    status: "В работе",
+    due: "Через 1 час",
+    step: "Связаться с клиентом",
+    confirmation: "Запрос передан дежурному специалисту. Он свяжется с вами для уточнения."
+  }
 };
 
-const rules = [
-  { key: "urgent", name: "Срочное обращение", phrase: "срочн", owner: "Дежурный специалист", status: "В работе", due: "Через 1 час", step: "Связаться с клиентом" },
-  { key: "estimate", name: "Расчёт с сайта", source: "Сайт", phrase: "смет", owner: "Елена Смирнова", status: "В работе", due: "Через 4 часа", step: "Подготовить смету" },
-  { key: "email", name: "Обработка писем", source: "Почта", owner: "Менеджер продаж", status: "Новая", due: "Через 8 часов", step: "Уточнить детали запроса" }
-];
-
 const demoForm = document.getElementById("demo-form");
-const sourceInput = document.getElementById("demo-source");
-const requestInput = document.getElementById("demo-request");
+const questions = document.getElementById("demo-questions");
+const formError = document.getElementById("demo-form-error");
 const message = document.getElementById("demo-match");
+const result = document.getElementById("demo-result");
+const answerSection = document.getElementById("demo-answer-section");
+const resultAnswers = document.getElementById("demo-answers");
+const confirmation = document.getElementById("demo-confirmation");
+const confirmationText = document.getElementById("demo-confirmation-text");
 const resultFields = {
+  topic: document.getElementById("demo-category"),
   owner: document.getElementById("demo-owner"),
   status: document.getElementById("demo-status"),
   due: document.getElementById("demo-due"),
   step: document.getElementById("demo-step")
 };
 const ruleRows = document.querySelectorAll("[data-demo-rule]");
-const presets = document.querySelectorAll("[name=demo-preset]");
+const topics = document.querySelectorAll("[name=demo-topic]");
+let activeTopic;
 
-function renderResult(rule, status, fallbackStatus = "—") {
-  for (const row of ruleRows) row.classList.toggle("rule-match", row.dataset.demoRule === rule?.key);
-  message.textContent = status;
-  message.classList.toggle("no-match", !rule);
-  for (const [field, output] of Object.entries(resultFields)) {
-    output.textContent = rule?.[field] ?? (field === "status" ? fallbackStatus : "—");
-  }
+function clearResult() {
+  if (!result.hidden) message.textContent = "Отправьте пример, чтобы увидеть результат.";
+  result.hidden = true;
+  answerSection.hidden = true;
+  confirmation.hidden = true;
+  for (const row of ruleRows) row.classList.remove("rule-match");
 }
 
-function showResult() {
-  const request = requestInput.value.trim().toLocaleLowerCase("ru");
-  const rule = rules.find(candidate => (!candidate.source || candidate.source === sourceInput.value) &&
-    (!candidate.phrase || request.includes(candidate.phrase)));
-  renderResult(rule, rule ? `Сработало правило «${rule.name}»` : "Правила не подошли. Заявка попадёт в очередь.", "Новая");
+function clearError() {
+  formError.hidden = true;
+  formError.textContent = "";
 }
 
-for (const preset of presets) {
-  preset.addEventListener("change", () => {
-    if (!preset.checked) return;
-    const scenario = scenarios[preset.value];
-    sourceInput.value = scenario.source;
-    requestInput.value = scenario.request;
-    showResult();
-  });
+function showTopic(topic) {
+  activeTopic = topic;
+  questions.replaceChildren(...scenarios[topic].questions.map(question => {
+    const label = document.createElement("label");
+    const field = document.createElement("input");
+    field.type = "text";
+    field.value = question.sample;
+    field.maxLength = 180;
+    field.required = Boolean(question.required);
+    label.textContent = question.label + (question.required ? "" : " (необязательно)");
+    label.append(field);
+    return label;
+  }));
+  clearError();
+  clearResult();
 }
 
-demoForm.addEventListener("input", () => {
-  for (const preset of presets) preset.checked = false;
-  if (message.textContent !== "Проверьте изменённую заявку.") renderResult(null, "Проверьте изменённую заявку.");
+for (const topic of topics) {
+  topic.addEventListener("change", () => { if (topic.checked) showTopic(topic.value); });
+  if (topic.checked) showTopic(topic.value);
+}
+
+questions.addEventListener("input", event => {
+  event.target.removeAttribute("aria-invalid");
+  clearError();
+  clearResult();
 });
 
 demoForm.addEventListener("submit", event => {
   event.preventDefault();
-  if (requestInput.value.trim()) showResult();
-  else renderResult(null, "Введите текст обращения.");
+  const scenario = scenarios[activeTopic];
+  const fields = Array.from(questions.querySelectorAll("input"));
+  const answers = fields.map(field => field.value.trim());
+  const blank = fields.find((field, index) => field.required && !answers[index]);
+  if (blank) {
+    formError.textContent = "Укажите ответ на обязательный вопрос.";
+    formError.hidden = false;
+    blank.setAttribute("aria-invalid", "true");
+    blank.focus();
+    return;
+  }
+
+  resultAnswers.replaceChildren(...scenario.questions.flatMap((question, index) => {
+    if (!answers[index]) return [];
+    const row = document.createElement("div");
+    const title = document.createElement("dt");
+    const content = document.createElement("dd");
+    title.textContent = question.label;
+    content.textContent = answers[index];
+    row.append(title, content);
+    return [row];
+  }));
+  for (const row of ruleRows) row.classList.toggle("rule-match", row.dataset.demoRule === activeTopic);
+  for (const [field, output] of Object.entries(resultFields)) output.textContent = scenario[field];
+  confirmationText.textContent = scenario.confirmation;
+  result.hidden = false;
+  answerSection.hidden = false;
+  confirmation.hidden = false;
+  message.textContent = `Сработало правило «${scenario.rule}»`;
 });

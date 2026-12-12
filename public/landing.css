@@ -67,22 +67,23 @@ button { font: inherit; }
 .section-head h2, .faq h2, .closing h2 { font-size: clamp(2.1rem, 4vw, 3.8rem); line-height: 1.03; letter-spacing: -.066em; font-weight: 570; }
 .section-head p { max-width: 46ch; justify-self: end; color: var(--muted); }
 .demo { border: 1px solid #3b334e; border-radius: 17px; background: #111116; box-shadow: 0 24px 70px #04040775; }
-.demo-bar { padding: 18px 22px; border-bottom: 1px solid var(--line); background: #16141d; border-radius: 16px 16px 0 0; }
-.demo-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
-.demo-presets legend { padding: 0; margin-bottom: 9px; color: #c3bacd; font-size: .79rem; }
-.demo-presets label { position: relative; display: flex; cursor: pointer; }
-.demo-presets input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.demo-presets span { border: 1px solid #3a3349; border-radius: 8px; padding: 6px 11px; color: #c4bdce; font-size: .8rem; }
-.demo-presets label:hover span, .demo-presets input:checked + span { background: #2b2240; color: #ede5ff; border-color: #675784; }
-.demo-presets input:focus-visible + span { outline: 2px solid #d5ccff; outline-offset: 3px; }
-.demo-grid { display: grid; grid-template-columns: 1.06fr .93fr 1.01fr; }
+.demo-grid { display: grid; grid-template-columns: 1.15fr .85fr 1fr; }
 .demo-pane { min-width: 0; padding: clamp(16px, 2.3vw, 25px); }
 .demo-pane + .demo-pane { border-left: 1px solid var(--line); }
 .demo-pane h3 { margin-bottom: 15px; font-size: 1.14rem; letter-spacing: -.035em; }
-.demo-input label { display: grid; gap: 5px; margin-bottom: 13px; color: #c6bfce; font-size: .82rem; }
-.demo-input select, .demo-input textarea { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid #393244; border-radius: 7px; color: var(--copy); background: #1b1924; font: inherit; }
-.demo-input textarea { min-height: 78px; resize: vertical; }
-.demo-input .button { min-height: 40px; cursor: pointer; font-size: .78rem; }
+.demo-topics { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 17px; padding: 0; border: 0; min-width: 0; }
+.demo-topics legend { padding: 0; margin-bottom: 7px; color: #c6bfce; font-size: .82rem; }
+.demo-topics label { position: relative; display: flex; cursor: pointer; }
+.demo-topics input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.demo-topics span { display: flex; align-items: center; min-height: 42px; border: 1px solid #494055; border-radius: 8px; padding: 5px 9px; color: #d3cadf; font-size: .82rem; }
+.demo-topics label:hover span, .demo-topics input:checked + span { background: #2b2240; color: #ede5ff; border-color: #8c75b1; }
+.demo-topics input:focus-visible + span { outline: 2px solid #d5ccff; outline-offset: 3px; }
+.demo-questions label { display: grid; gap: 5px; margin-bottom: 13px; color: #c6bfce; font-size: .82rem; }
+.demo-questions input { width: 100%; min-width: 0; min-height: 42px; padding: 8px 10px; border: 1px solid #494055; border-radius: 7px; color: var(--copy); background: #1b1924; font: inherit; }
+.demo-questions input[aria-invalid=true] { border-color: #f1a5b3; }
+.demo-form-error { color: #f1a5b3; margin-bottom: 10px; font-size: .8rem; }
+.demo-input .button { min-height: 44px; cursor: pointer; font-size: .82rem; }
+.demo-note { display: block; margin-top: 9px; color: var(--muted); font-size: .75rem; }
 .demo-rules > p { margin: -7px 0 13px; color: var(--muted); font-size: .81rem; }
 .rule-list { display: grid; gap: 7px; list-style: none; padding: 0; margin: 0; }
 .rule-list li { position: relative; display: grid; gap: 2px; padding: 9px 8px 9px 24px; border: 1px solid #34313e; border-radius: 8px; background: #18171e; }
@@ -91,13 +92,16 @@ button { font: inherit; }
 .rule-list li.rule-match::before { background: #c4adff; box-shadow: 0 0 9px #b08dff9c; }
 .rule-list strong { font-size: .87rem; font-weight: 630; }
 .rule-list small { color: #bbb2c8; font-size: .73rem; }
-.demo-result { border-radius: 0 0 16px; background: radial-gradient(ellipse at 70% 12%, #302141, transparent 82%), #16141d; }
+.demo-confirmation { margin-top: 17px; padding-top: 12px; border-top: 1px solid #484054; color: #d8cde4; font-size: .82rem; overflow-wrap: anywhere; }
+.demo-confirmation strong { display: block; color: #e6d9fc; margin-bottom: 3px; }
+.demo-result { border-radius: 0 16px 16px 0; background: radial-gradient(ellipse at 70% 12%, #302141, transparent 82%), #16141d; }
 .match-status { margin-bottom: 10px; color: #d3bfff; font-size: .78rem; font-weight: 630; }
-.match-status.no-match { color: #c4bacd; }
 .result-list { display: grid; gap: 0; }
 .result-list div { display: grid; gap: 2px; padding: 7px 0; border-top: 1px solid #3a3047; }
 .result-list dt { color: #b6adc3; font-size: .72rem; }
-.result-list dd { color: #f0ebf7; font-size: .87rem; font-weight: 620; }
+.result-list dd { color: #f0ebf7; font-size: .87rem; font-weight: 620; overflow-wrap: anywhere; }
+.demo-answer-section { margin-top: 12px; }
+.demo-answer-section h4 { margin: 0 0 7px; color: #d8c9f0; font-size: .78rem; }
 
 .features { padding-block: clamp(65px, 9vw, 105px) clamp(55px, 7vw, 86px); }
 .feature-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
@@ -151,7 +155,6 @@ button { font: inherit; }
   .section-head p { justify-self: start; font-size: .91rem; }
   .demo-grid, .use-cases, .faq { grid-template-columns: minmax(0,1fr); }
   .demo-pane + .demo-pane { border-left: 0; border-top: 1px solid var(--line); }
-  .demo-bar { padding: 12px 16px; }
   .demo-result { border-radius: 0 0 16px 16px; }
   .use-cases, .faq { gap: 21px; }
   .feature-list { grid-template-columns: 1fr; }
@@ -164,6 +167,7 @@ button { font: inherit; }
   .brand-icon { width: 25px; height: 25px; }
   .hero h1 { font-size: clamp(1.9rem, 9vw, 2.35rem); }
   .hero-actions .button { padding-inline: 9px; gap: 6px; font-size: .77rem; }
+  .demo-questions input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; scroll-behavior: auto !important; } }
 .source-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); gap: 12px; margin-top: 20px; }

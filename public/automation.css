@@ -102,6 +102,11 @@
 
 .auto-group legend { padding-inline: 5px; color: #d9c8fa; font-weight: 650; }
 .auto-editor .error { font-size: .86rem; }
+.auto-preview { padding: 11px 12px; border: 1px solid #534061; border-radius: 9px; background: #211b2c; }
+.auto-preview > summary { cursor: pointer; color: #e2d4ff; font-weight: 650; }
+.auto-preview > form { margin-top: 12px; }
+.auto-preview-result { padding: 10px; border-radius: 7px; color: #e7dff0; background: #15121c; }
+.auto-preview-result .auto-facts { margin-bottom: 0; }
 
 @media (max-width: 480px) {
   .auto-facts { grid-template-columns: 1fr; }
