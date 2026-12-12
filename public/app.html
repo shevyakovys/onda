@@ -6,12 +6,14 @@
   <meta name="theme-color" content="#0b0c0f">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Кабинет Ondo</title>
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="app.css?v=automation-rules">
   <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="automation.css">
   <script defer src="config.js"></script>
   <script defer src="vendor/supabase.js"></script>
   <script defer src="workspace.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="automation.js"></script>
+  <script defer src="app.js?v=automation-rules"></script>
 </head>
 <body>
   <p id="app-loading" class="app-loading" role="status">Открываем Ondo…</p>
@@ -29,6 +31,9 @@
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14M3 9.5h14M3 14.5h9"/></svg>
           <span>Входящий поток</span><span class="side-live" aria-hidden="true"></span>
         </a>
+        <button class="side-link" id="automation-nav" type="button" aria-haspopup="dialog">
+          <span class="automation-glyph" aria-hidden="true">↯</span><span>Автоматизация</span>
+        </button>
       </nav>
 
       <div class="side-section" id="workspace-actions" hidden>
@@ -88,19 +93,26 @@
             </div>
           </div>
 
+          <section class="automation-overview" aria-labelledby="automation-overview-title">
+            <span class="automation-glyph" aria-hidden="true">↯</span>
+            <div><h2 id="automation-overview-title">Автоматизация входящих</h2><p>Назначайте исполнителя, срок и следующий шаг по правилам.</p></div>
+            <button type="button" class="button subtle" id="automation-start" aria-haspopup="dialog">Открыть правила <span aria-hidden="true">↗</span></button>
+          </section>
+
           <section class="queue" id="queue" aria-labelledby="queue-title">
             <div class="queue-heading">
               <div><div class="queue-title-line"><h2 id="queue-title">Заявки</h2><span class="queue-total" id="result-count" aria-live="polite"></span></div></div>
               <button type="button" class="button export" id="export"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0 3-3m-3 3L7 9M4 13v3h12v-3"/></svg>Экспорт CSV</button>
             </div>
             <div class="toolbar">
-              <div class="filters" id="filters" aria-label="Статус заявки">
+              <div class="filters" id="filters" aria-label="Фильтры заявок">
                 <button type="button" data-filter="all" aria-pressed="true">Все</button>
                 <button type="button" data-filter="attention" aria-pressed="false">Требуют внимания</button>
                 <button type="button" data-filter="new" aria-pressed="false">Новые</button>
                 <button type="button" data-filter="work" aria-pressed="false">В работе</button>
                 <button type="button" data-filter="won" aria-pressed="false">Успешные</button>
                 <button type="button" data-filter="lost" aria-pressed="false">Закрытые</button>
+                <button type="button" data-filter="automated" aria-pressed="false">По правилу</button>
               </div>
               <div class="inputs">
                 <label class="search"><span class="sr">Поиск по заявкам</span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m12.5 12.5 4 4"/></svg><input id="search" type="search" placeholder="Найти заявку" maxlength="160"><kbd aria-hidden="true">/</kbd></label>
@@ -119,6 +131,7 @@
   <dialog id="lead-dialog" class="dialog drawer" aria-labelledby="lead-title">
     <div class="dialog-head"><div><p class="overline" id="lead-origin"></p><h2 id="lead-title"></h2></div><button type="button" class="close" data-close aria-label="Закрыть">×</button></div>
     <p id="lead-request" class="request"></p>
+    <p id="lead-automation" class="lead-automation" hidden></p>
     <div class="details-grid"><div><span>Контакт</span><strong id="lead-contact"></strong></div><div><span>Компания</span><strong id="lead-company"></strong></div></div>
     <form id="lead-edit" class="stack"><div class="fields">
       <label>Статус<select name="status" data-statuses></select></label><label>Ответственный<input name="owner" maxlength="120" placeholder="Имя"></label>
@@ -151,7 +164,7 @@
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <template id="lead-item"><li><button type="button" class="lead-item">
-    <span class="initials" aria-hidden="true"></span><span class="lead-main"><span class="lead-name-row"><strong></strong><span class="lead-date"></span></span><span class="lead-request"></span><small></small></span>
+    <span class="initials" aria-hidden="true"></span><span class="lead-main"><span class="lead-name-row"><strong></strong><span class="lead-date"></span><span class="automation-badge" hidden>По правилу</span></span><span class="lead-request"></span><small></small></span>
     <span class="lead-end"><span class="lead-next"></span><span class="badge"></span></span><span class="chevron" aria-hidden="true">↗</span>
   </button></li></template>
 </body>

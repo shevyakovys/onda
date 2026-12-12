@@ -1,0 +1,306 @@
+(function () {
+  "use strict";
+
+  const statuses = { new: "Новая", work: "В работе" };
+  const example = {
+    name: "Запрос расчёта",
+    source: "Сайт",
+    keyword: "стоимость",
+    assign_owner: "Менеджер продаж",
+    assign_status: "work",
+    due_hours: 2,
+    next_step: "Уточнить детали и отправить расчёт"
+  };
+  let activeDialog;
+
+  function element(tag, attributes = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    node.append(...children);
+    return node;
+  }
+
+  function button(label, variant = "subtle", handler) {
+    const node = element("button", { class: `button ${variant}`, type: "button" }, label);
+    if (handler) node.addEventListener("click", handler);
+    return node;
+  }
+
+  function field(label, control, wide = false) {
+    return element("label", wide ? { class: "wide" } : {}, label, control);
+  }
+
+  function input(name, attributes) {
+    return element("input", { name, ...attributes });
+  }
+
+  function select(name, placeholder, options) {
+    return element("select", { name }, new Option(placeholder, ""),
+      ...options.map(([value, label]) => new Option(label, value)));
+  }
+
+  function ruleFacts(rule) {
+    const conditions = [
+      rule.source && `Канал «${rule.source}»`,
+      rule.keyword && `В тексте есть «${rule.keyword}»`
+    ].filter(Boolean);
+    const actions = [
+      rule.assign_owner && `Назначить: ${rule.assign_owner}`,
+      rule.assign_status && `Статус: ${statuses[rule.assign_status]}`,
+      rule.due_hours && `Срок: +${rule.due_hours} ч`,
+      rule.next_step && `Следующий шаг: ${rule.next_step}`
+    ].filter(Boolean);
+    return element("dl", { class: "auto-facts" },
+      element("div", {}, element("dt", {}, "Если"), element("dd", {}, conditions.join(" и ") || "Поступила любая новая заявка")),
+      element("div", {}, element("dt", {}, "То"), ...actions.map(action => element("dd", {}, action)))
+    );
+  }
+
+  function close() {
+    activeDialog?.close();
+  }
+
+  function open({ client, workspace, user, notify = () => {}, sources }) {
+    if (!client || !workspace?.id || !user?.id) return;
+    close();
+    const isOwner = workspace.owner_id === user.id;
+    let rules = [];
+    let editing = null;
+    let returnTarget;
+    let saving = false;
+    let listGeneration = 0;
+
+    const heading = element("h2", { id: "automation-title" }, "Автоматизация");
+    const dismissal = element("button", { class: "close", type: "button", "aria-label": "Закрыть", autofocus: "" }, "×");
+    const header = element("header", { class: "dialog-head auto-header" },
+      element("div", {}, element("p", { class: "overline" }, workspace.name), heading), dismissal);
+    const notice = element("p", { class: "auto-notice", role: "status", hidden: "" });
+    const list = element("ol", { class: "auto-list", "aria-label": "Правила в порядке выполнения" });
+    const add = button("Создать правило", "primary", () => openEditor(null, add));
+    const retry = button("Повторить", "subtle", () => void loadRules());
+    add.hidden = !isOwner;
+    retry.hidden = true;
+
+    const exampleButton = button("Взять за основу", "subtle", () => openEditor(null, exampleButton, example));
+    exampleButton.hidden = !isOwner;
+    const empty = element("section", { class: "auto-example", hidden: "" },
+      element("div", { class: "auto-example-head" },
+        element("p", { class: "auto-tag" }, "Пример правила"),
+        element("h3", {}, example.name)),
+      ruleFacts(example), exampleButton);
+
+    const overview = element("section", { class: "auto-overview", "aria-label": "Правила обработки" },
+      element("p", { class: "auto-copy" }, "Ondo проверяет правила при поступлении заявки с формы или при добавлении вручную. Срабатывает первое подходящее правило в списке."),
+      element("div", { class: "auto-toolbar" },
+        element("p", { class: "auto-caption" }, isOwner ? "Порядок выполнения по возрастанию приоритета." : "Правила настраивает владелец пространства."), add),
+      notice, retry, list, empty);
+
+    const name = input("name", { maxlength: "100", required: "", placeholder: "Например, Запрос расчёта" });
+    const priority = input("priority", { type: "number", min: "1", max: "1000", step: "1", required: "" });
+    const source = select("source", "Любой канал", sources.map(item => [item, item]));
+    const keyword = input("keyword", { maxlength: "120", placeholder: "Например, стоимость" });
+    const owner = input("assign_owner", { maxlength: "120", placeholder: "Имя сотрудника или название роли" });
+    const status = select("assign_status", "Оставить исходный", Object.entries(statuses));
+    const due = input("due_hours", { type: "number", min: "1", max: "720", step: "1", placeholder: "Например, 2" });
+    const next = input("next_step", { maxlength: "300", placeholder: "Например, подготовить расчёт" });
+    const editorHeading = element("h3", { id: "automation-editor-title", tabindex: "-1" });
+    const validation = element("p", { class: "error", role: "alert", tabindex: "-1", hidden: "" });
+    const save = element("button", { class: "button primary", type: "submit" }, "Сохранить правило");
+    const cancel = button("Назад к списку", "subtle", () => showOverview());
+    const form = element("form", { class: "stack auto-editor", "aria-labelledby": editorHeading.id, hidden: "" },
+      editorHeading,
+      element("div", { class: "fields" }, field("Название правила", name), field("Приоритет (1–1000)", priority)),
+      element("fieldset", { class: "auto-group" }, element("legend", {}, "Если"),
+        element("p", { class: "auto-caption" }, "Укажите канал, фразу или оба условия. Когда указаны оба, должны совпасть канал и фраза. Пустые условия подходят любым заявкам."),
+        element("div", { class: "fields" }, field("Канал", source), field("Фраза в тексте заявки", keyword))),
+      element("fieldset", { class: "auto-group" }, element("legend", {}, "То"),
+        element("p", { class: "auto-caption" }, "Укажите хотя бы одно действие. Ответственный, заданный вручную при создании заявки, сохраняется."),
+        element("div", { class: "fields" },
+          field("Ответственный", owner, true), field("Начальный статус", status),
+          field("Срок с момента поступления, часов", due), field("Следующий шаг", next, true))),
+      validation, element("div", { class: "auto-buttons" }, cancel, save));
+
+    const dialog = element("dialog", { class: "dialog drawer auto-dialog", "aria-labelledby": heading.id }, header, overview, form);
+    activeDialog = dialog;
+    dismissal.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      ++listGeneration;
+      if (activeDialog === dialog) activeDialog = undefined;
+      dialog.remove();
+    });
+
+    function setNotice(text, error = false) {
+      notice.textContent = text;
+      notice.hidden = !text;
+      notice.classList.toggle("error", error);
+    }
+
+    function setValidation(text) {
+      validation.textContent = text;
+      validation.hidden = !text;
+    }
+
+    function openEditor(rule, trigger, preset = {}) {
+      editing = rule;
+      returnTarget = trigger;
+      const values = rule ?? preset;
+      form.reset();
+      for (const control of [name, source, keyword, owner, status, due, next]) {
+        control.value = values[control.name] ?? "";
+      }
+      priority.value = rule?.priority ?? Math.min(1000, (rules.at(-1)?.priority ?? 0) + 10);
+      editorHeading.textContent = rule ? "Изменить правило" : "Новое правило";
+      setValidation("");
+      overview.hidden = true;
+      form.hidden = false;
+      dialog.scrollTop = 0;
+      editorHeading.focus();
+    }
+
+    function showOverview() {
+      form.hidden = true;
+      overview.hidden = false;
+      (returnTarget?.isConnected ? returnTarget : add).focus();
+    }
+
+    function renderRule(rule) {
+      const state = element("span", { class: "auto-state", "data-enabled": String(rule.enabled) }, rule.enabled ? "Включено" : "На паузе");
+      const row = element("li", { class: "auto-rule" },
+        element("div", { class: "auto-rule-head" },
+          element("div", {}, element("h3", {}, rule.name), element("p", { class: "auto-caption" }, `Приоритет ${rule.priority}`)),
+          state),
+        ruleFacts(rule));
+      if (isOwner) {
+        const edit = button("Изменить", "subtle", () => openEditor(rule, edit));
+        edit.dataset.editRule = rule.id;
+        edit.setAttribute("aria-label", `Изменить правило «${rule.name}»`);
+        const toggle = button(rule.enabled ? "Приостановить" : "Включить", "subtle", () => void toggleRule(rule, toggle));
+        toggle.dataset.toggleRule = rule.id;
+        toggle.setAttribute("aria-label", `${toggle.textContent} правило «${rule.name}»`);
+        row.append(element("div", { class: "auto-buttons" }, edit, toggle));
+      }
+      return row;
+    }
+
+    async function loadRules(successMessage = "") {
+      const generation = ++listGeneration;
+      setNotice("Загружаем правила…");
+      retry.hidden = true;
+      add.disabled = true;
+      exampleButton.disabled = true;
+      list.inert = true;
+      const result = [];
+      const pageSize = 200;
+      try {
+        for (let start = 0; ; start += pageSize) {
+          const { data, error } = await client.from("automation_rules").select("*").eq("workspace_id", workspace.id)
+            .order("priority").order("created_at").order("id").range(start, start + pageSize - 1);
+          if (generation !== listGeneration || !dialog.open) return;
+          if (error) throw error;
+          result.push(...data);
+          if (data.length < pageSize) break;
+        }
+        rules = result;
+        list.replaceChildren(...rules.map(renderRule));
+        empty.hidden = rules.length > 0;
+        add.disabled = false;
+        exampleButton.disabled = false;
+        list.inert = false;
+        setNotice(successMessage || (rules.length ? "" : "Пока нет правил для новых заявок."));
+      } catch {
+        if (generation !== listGeneration || !dialog.open) return;
+        list.replaceChildren();
+        empty.hidden = true;
+        retry.hidden = false;
+        setNotice("Правила не загрузились. Попробуйте ещё раз.", true);
+        retry.focus();
+      }
+    }
+
+    async function toggleRule(rule, trigger) {
+      trigger.disabled = true;
+      list.inert = true;
+      add.disabled = true;
+      try {
+        const { data, error } = await client.from("automation_rules").update({ enabled: !rule.enabled })
+          .eq("workspace_id", workspace.id).eq("id", rule.id).select("id").single();
+        if (error || !data) throw error || new Error("Rule unavailable");
+        if (!dialog.open) return;
+        const message = rule.enabled ? "Правило приостановлено" : "Правило включено";
+        await loadRules(message);
+        if (!dialog.open) return;
+        list.querySelector(`[data-toggle-rule="${data.id}"]`)?.focus();
+        notify(message);
+      } catch {
+        if (!dialog.open) return;
+        setNotice("Не удалось изменить состояние правила.", true);
+        list.inert = false;
+        add.disabled = false;
+        trigger.disabled = false;
+        trigger.focus();
+      }
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!isOwner || saving) return;
+      const values = new FormData(form);
+      const value = key => String(values.get(key) || "").trim();
+      const fields = {
+        name: value("name"),
+        priority: Number(value("priority")),
+        source: value("source") || null,
+        keyword: value("keyword") || null,
+        assign_owner: value("assign_owner") || null,
+        assign_status: value("assign_status") || null,
+        due_hours: Number(value("due_hours")) || null,
+        next_step: value("next_step") || null
+      };
+      if (!fields.name) {
+        setValidation("Введите название правила.");
+        name.focus();
+        return;
+      }
+      if (!(fields.assign_owner || fields.assign_status || fields.due_hours || fields.next_step)) {
+        setValidation("Добавьте хотя бы одно действие.");
+        owner.focus();
+        return;
+      }
+
+      saving = true;
+      form.inert = true;
+      setValidation("");
+      save.textContent = "Сохраняем…";
+      try {
+        const table = client.from("automation_rules");
+        const request = editing
+          ? table.update(fields).eq("workspace_id", workspace.id).eq("id", editing.id)
+          : table.insert({ ...fields, workspace_id: workspace.id, enabled: true });
+        const { error, data } = await request.select("id").single();
+        if (error || !data) throw error || new Error("Rule unavailable");
+        if (!dialog.open) return;
+        const message = editing ? "Правило сохранено" : "Правило создано и включено";
+        showOverview();
+        await loadRules(message);
+        if (!dialog.open) return;
+        list.querySelector(`[data-edit-rule="${data.id}"]`)?.focus();
+        notify(message);
+      } catch {
+        if (!dialog.open) return;
+        form.inert = false;
+        setValidation("Правило не сохранилось. Проверьте поля и попробуйте снова.");
+        validation.focus();
+      } finally {
+        saving = false;
+        form.inert = false;
+        save.textContent = "Сохранить правило";
+      }
+    });
+
+    document.body.append(dialog);
+    dialog.showModal();
+    void loadRules();
+  }
+
+  window.OndoAutomation = { open, close };
+})();

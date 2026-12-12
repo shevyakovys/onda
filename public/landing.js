@@ -12,28 +12,64 @@ if (authReturn) {
   location.replace(cabin);
 }
 
-const tabs = Array.from(document.querySelectorAll("#walkthrough-tabs [role=tab]"));
+const scenarios = {
+  estimate: { source: "Сайт", request: "Нужна смета на работы для двух филиалов." },
+  urgent: { source: "Телефон", request: "Срочно нужна помощь, оборудование перестало работать." },
+  email: { source: "Почта", request: "Добрый день! Пришлите, пожалуйста, условия обслуживания." }
+};
 
-function activate(tab, focus = false) {
-  for (const candidate of tabs) {
-    const active = candidate === tab;
-    candidate.setAttribute("aria-selected", String(active));
-    candidate.tabIndex = active ? 0 : -1;
-    document.getElementById(candidate.getAttribute("aria-controls")).hidden = !active;
+const rules = [
+  { key: "urgent", name: "Срочное обращение", phrase: "срочн", owner: "Дежурный специалист", status: "В работе", due: "Через 1 час", step: "Связаться с клиентом" },
+  { key: "estimate", name: "Расчёт с сайта", source: "Сайт", phrase: "смет", owner: "Елена Смирнова", status: "В работе", due: "Через 4 часа", step: "Подготовить смету" },
+  { key: "email", name: "Обработка писем", source: "Почта", owner: "Менеджер продаж", status: "Новая", due: "Через 8 часов", step: "Уточнить детали запроса" }
+];
+
+const demoForm = document.getElementById("demo-form");
+const sourceInput = document.getElementById("demo-source");
+const requestInput = document.getElementById("demo-request");
+const message = document.getElementById("demo-match");
+const resultFields = {
+  owner: document.getElementById("demo-owner"),
+  status: document.getElementById("demo-status"),
+  due: document.getElementById("demo-due"),
+  step: document.getElementById("demo-step")
+};
+const ruleRows = document.querySelectorAll("[data-demo-rule]");
+const presets = document.querySelectorAll("[name=demo-preset]");
+
+function renderResult(rule, status, fallbackStatus = "—") {
+  for (const row of ruleRows) row.classList.toggle("rule-match", row.dataset.demoRule === rule?.key);
+  message.textContent = status;
+  message.classList.toggle("no-match", !rule);
+  for (const [field, output] of Object.entries(resultFields)) {
+    output.textContent = rule?.[field] ?? (field === "status" ? fallbackStatus : "—");
   }
-  if (focus) tab.focus();
 }
 
-for (const [index, tab] of tabs.entries()) {
-  tab.addEventListener("click", () => activate(tab));
-  tab.addEventListener("keydown", event => {
-    const direction = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    let next;
-    if (direction) next = (index + direction + tabs.length) % tabs.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = tabs.length - 1;
-    else return;
-    event.preventDefault();
-    activate(tabs[next], true);
+function showResult() {
+  const request = requestInput.value.trim().toLocaleLowerCase("ru");
+  const rule = rules.find(candidate => (!candidate.source || candidate.source === sourceInput.value) &&
+    (!candidate.phrase || request.includes(candidate.phrase)));
+  renderResult(rule, rule ? `Сработало правило «${rule.name}»` : "Правила не подошли. Заявка попадёт в очередь.", "Новая");
+}
+
+for (const preset of presets) {
+  preset.addEventListener("change", () => {
+    if (!preset.checked) return;
+    const scenario = scenarios[preset.value];
+    sourceInput.value = scenario.source;
+    requestInput.value = scenario.request;
+    showResult();
   });
 }
+
+demoForm.addEventListener("input", () => {
+  for (const preset of presets) preset.checked = false;
+  if (message.textContent !== "Проверьте изменённую заявку.") renderResult(null, "Проверьте изменённую заявку.");
+});
+
+demoForm.addEventListener("submit", event => {
+  event.preventDefault();
+  if (requestInput.value.trim()) showResult();
+  else renderResult(null, "Введите текст обращения.");
+});

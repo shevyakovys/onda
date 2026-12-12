@@ -100,8 +100,9 @@ function render() {
   const source = $("source-filter").value;
   const result = leads.filter(lead => {
     const matchesStatus = filter === "all" || lead.status === filter ||
+      (filter === "automated" && lead.automation_rule_name) ||
       (filter === "attention" && (lead.status === "new" || isLate(lead, now)));
-    const fields = [lead.name, lead.company, lead.contact, lead.request, lead.owner, lead.next_step];
+    const fields = [lead.name, lead.company, lead.contact, lead.request, lead.owner, lead.next_step, lead.automation_rule_name];
     return matchesStatus && (!source || lead.source === source) &&
       fields.join(" ").toLocaleLowerCase("ru").includes(query);
   });
@@ -124,6 +125,7 @@ function renderLead(lead, now) {
   node.querySelector(".lead-request").textContent = lead.request;
   node.querySelector("small").textContent = [lead.source, lead.owner].filter(Boolean).join(" · ");
   node.querySelector(".lead-next").textContent = lead.next_step || "—";
+  node.querySelector(".automation-badge").hidden = !lead.automation_rule_name;
   const badge = node.querySelector(".badge");
   badge.textContent = STATUSES[lead.status];
   badge.dataset.status = lead.status;
@@ -216,6 +218,7 @@ async function loadWorkspaces(preferredId) {
   workspace = data.find(row => row.id === (preferredId || oldId || readLocal("ondo-workspace", null))) || data[0] || null;
   if (workspace) writeLocal("ondo-workspace", workspace.id);
   if (oldId !== workspace?.id) {
+    window.OndoAutomation?.close();
     ++fetchGeneration;
     leads = [];
     resetFilters();
@@ -381,6 +384,7 @@ function openLead(lead) {
   $("lead-title").textContent = lead.name;
   $("lead-origin").textContent = [lead.source, formatDate(lead.created_at)].filter(Boolean).join(" · ");
   $("lead-request").textContent = lead.request;
+  setMessage($("lead-automation"), lead.automation_rule_name ? "Применено правило «" + lead.automation_rule_name + "»" : "");
   $("lead-contact").textContent = lead.contact || "Не указан";
   $("lead-company").textContent = lead.company || "Не указана";
   const edit = $("lead-edit");
@@ -409,6 +413,7 @@ async function loadEvents(lead) {
     let title = "Заявка создана";
     if (event.kind === "note") title = event.note;
     if (event.kind === "status_changed") title = "Статус изменён: " + STATUSES[event.new_status];
+    if (event.kind === "automation_applied") title = "Применено правило «" + event.note + "»";
     const label = document.createElement("span");
     label.textContent = title;
     const time = document.createElement("time");
@@ -484,6 +489,12 @@ function openSettings() {
   }
 }
 
+function openAutomation() {
+  if (workspace && user) {
+    window.OndoAutomation?.open({ client, workspace, user, notify, sources: SOURCE_NAMES });
+  }
+}
+
 $("today").textContent = new Intl.DateTimeFormat("ru-RU", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
 for (const select of document.querySelectorAll("[data-sources], #source-filter")) {
   SOURCE_NAMES.forEach(name => select.add(option(name, name)));
@@ -506,6 +517,7 @@ $("lead-edit").addEventListener("input", () => {
   $("lead-edit").querySelector("button[type=submit]").textContent = "Сохранить изменения";
 });
 $("settings").onclick = $("share-form").onclick = openSettings;
+$("automation-nav").onclick = $("automation-start").onclick = openAutomation;
 $("search").oninput = $("source-filter").onchange = render;
 $("export").onclick = exportLeads;
 $("refresh").onclick = () => void loadLeadList();

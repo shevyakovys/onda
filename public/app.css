@@ -130,6 +130,16 @@ kbd { position: absolute; right: 7px; color: var(--dim); font: 11px/1 ui-monospa
 .badge[data-status=won] { color: #b1e3cc; border-color: #34594c; background: #20372f; }
 .badge[data-status=lost] { color: #d1ccd9; border-color: #45424e; background: #2a2932; }
 .queue-message { padding: 26px 18px; color: var(--muted); }
+.automation-overview { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; padding: 14px; border: 1px solid #3e3253; border-radius: 12px; background: linear-gradient(110deg,#231b33,#15151e 75%); }
+.automation-overview > div { flex: 1 1 210px; }
+.automation-overview h2 { font-size: .96rem; font-weight: 650; }
+.automation-overview p { color: var(--muted); font-size: .79rem; }
+.automation-overview .button { margin-left: auto; }
+.automation-overview .automation-glyph { display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid #554572; border-radius: 8px; background: #2e2443; }
+.automation-glyph { flex: none; color: var(--accent); font-size: 19px; line-height: 1; }
+.side-link .automation-glyph { width: 16px; text-align: center; }
+.automation-badge { border: 1px solid #4f4069; border-radius: 4px; padding: 0 5px; color: #decfff; background: #2a213d; font-size: .67rem; white-space: nowrap; }
+.lead-automation { margin-top: 10px; color: #d7c7ff; font-size: .84rem; overflow-wrap: anywhere; }
 .welcome { display: grid; align-content: center; justify-items: start; gap: 16px; min-height: 58vh; }
 .welcome > p:not(.overline) { color: var(--muted); }
 
