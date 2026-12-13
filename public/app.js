@@ -632,7 +632,8 @@ function openWorkspacePanel(section) {
 }
 
 function openChannels() {
-  if (workspace && user) window.OndoChannels?.open({ client, workspace, user, notify });
+  if (workspace && user) window.OndoChannels?.open({ client, workspace, user, notify,
+    openLaunch: window.OndoChannelLaunch ? openLaunchChannel : undefined });
 }
 
 function openNotifications() {

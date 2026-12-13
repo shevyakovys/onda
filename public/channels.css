@@ -88,8 +88,8 @@
 }
 
 .channel-status[data-state=ready] { color: #b1e3cc; border-color: #34594c; background: #20372f; }
-.channel-status[data-state=waiting] { color: #f3d9b5; border-color: #635039; background: #352a23; }
-.channel-status[data-state=ready]::before, .channel-status[data-state=waiting]::before {
+.channel-status:is([data-state=waiting], [data-state=warning]) { color: #f3d9b5; border-color: #635039; background: #352a23; }
+.channel-status:is([data-state=ready], [data-state=waiting], [data-state=warning])::before {
   content: "";
   width: 5px;
   height: 5px;
@@ -113,7 +113,7 @@
 }
 
 .channel-facts dt { color: var(--muted); font-size: .71rem; }
-.channel-facts dd { margin: 2px 0 0; color: var(--text); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.channel-facts dd { margin: 2px 0 0; color: var(--text); font-size: .82rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .channel-next { color: var(--channel-color); font-size: .8rem; }
 .channel-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .channel-dialog .button { min-height: 36px; font-size: .8rem; text-decoration: none; overflow-wrap: anywhere; }
@@ -122,6 +122,15 @@
 .channel-setup summary { padding: 10px 12px; color: #e4d7f9; font-size: .85rem; font-weight: 650; cursor: pointer; }
 .channel-setup summary:focus-visible { outline-offset: -2px; }
 .channel-form { padding: 0 12px 12px; }
+.channel-probe-result {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--channel-border);
+  color: #dce5ef;
+  background: #1c222c;
+  font-size: .8rem;
+}
+.channel-probe-result.error { color: var(--danger); }
 
 .channel-setup-panel {
   display: grid;

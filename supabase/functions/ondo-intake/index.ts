@@ -1,5 +1,7 @@
 import { bearer, failure, json, readObject, RequestError, rpc, secretHash, uuidPattern } from "../_shared/ondo-edge.ts";
 
+const gmailSyncResults = new Set(["ok", "gmail_error", "delivery_error"]);
+
 function text(value: unknown, length: number) {
   if (typeof value !== "string") return "";
   return Array.from(value.replaceAll("\0", "").trim()).slice(0, length).join("");
@@ -48,9 +50,18 @@ Deno.serve(async (request: Request) => {
 
   try {
     const data = await readObject(request, 65536);
+    const keyHash = await secretHash(secret);
+    if (channel === "email" && data.type === "gmail_sync") {
+      if (!gmailSyncResults.has(data.result)) throw new RequestError(400, "invalid_sync_result");
+      const recorded = await rpc("ondo_record_gmail_sync", {
+        p_workspace_id: workspaceId, p_key_hash: keyHash, p_result: data.result
+      });
+      if (!recorded) throw new RequestError(401, "invalid_secret");
+      return json({ status: "reported" });
+    }
     const lead = channel === "telegram" ? telegramLead(data) : emailLead(data);
     const status = await rpc("ondo_receive_channel_payload", {
-      p_workspace_id: workspaceId, p_channel: channel, p_key_hash: await secretHash(secret),
+      p_workspace_id: workspaceId, p_channel: channel, p_key_hash: keyHash,
       p_external_id: lead?.id ?? null, p_name: lead?.name ?? null,
       p_contact: lead?.contact ?? null, p_request: lead?.request ?? null
     });

@@ -2,6 +2,18 @@
   "use strict";
 
   const dateFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "short" });
+  const botTokenPattern = /^\d{1,20}:[A-Za-z0-9_-]{20,100}$/;
+  const incomingResults = {
+    accepted: "Принято",
+    duplicate: "Повтор распознан",
+    ignored: "Заявка не создана",
+    paused: "Приём приостановлен"
+  };
+  const gmailSyncResults = {
+    ok: "Ярлык проверен",
+    gmail_error: "Ошибка чтения Gmail",
+    delivery_error: "Ошибка доставки в Ondo"
+  };
   const errors = {
     unauthorized: "Сессия истекла. Войдите в Ondo снова.",
     forbidden: "Подключать каналы может владелец рабочего пространства.",
@@ -9,6 +21,7 @@
     invalid_bot_token: "Telegram не принял токен. Проверьте его у BotFather.",
     telegram_webhook_in_use: "У бота уже настроен приём сообщений в другом сервисе. Подключите отдельного бота для Ondo.",
     telegram_bot_in_use: "Этот бот уже используется. Для переподключения введите токен того же бота.",
+    telegram_bot_mismatch: "Токен принадлежит другому боту. Введите токен подключённого бота.",
     telegram_unavailable: "Telegram временно недоступен. Попробуйте ещё раз.",
     email_already_connected: "Gmail уже подключён. Обновите статус, чтобы продолжить с текущим ключом.",
     connection_busy: "Подключение уже меняется. Обновите статус и попробуйте снова.",
@@ -42,28 +55,72 @@
     const status = element("span", { class: "channel-status" }, "Загружаем…");
     const deliveries = metric("Заявок принято");
     const recent = metric("Последняя заявка");
-    const facts = element("dl", { class: "channel-facts", hidden: "" }, deliveries.item, recent.item);
+    const lastTest = metric("Пробная заявка");
+    const intake = metric("Последнее входящее событие");
+    const gmailSync = kind === "email" ? metric("Проверка ярлыка Gmail") : null;
+    const facts = element("dl", { class: "channel-facts", hidden: "" }, deliveries.item, recent.item,
+      lastTest.item, intake.item, gmailSync?.item || "");
     const controls = element("div", { class: "channel-actions" });
-    const test = element("p", { class: "channel-next", hidden: "" }, kind === "telegram"
-      ? "Отправьте боту пробное сообщение в личном чате и обновите статус."
-      : "После установки скрипта отправьте тестовое письмо и обновите статус.");
+    const next = element("p", { class: "channel-next", hidden: "" });
     const card = element("section", { class: "channel-card", "data-channel": kind, "aria-labelledby": `channel-${kind}-title` },
       element("header", { class: "channel-card-head" },
         element("span", { class: "channel-icon", "aria-hidden": "true" }, icon),
         element("h3", { id: `channel-${kind}-title` }, title), status),
-      element("p", { class: "channel-copy" }, intro), facts, test, controls);
-    return { card, status, facts, deliveries, recent, controls, test };
+      element("p", { class: "channel-copy" }, intro), facts, next, controls);
+    return { card, status, facts, deliveries, recent, lastTest, intake, gmailSync, controls, next };
   }
 
-  function viewStatus(channel, info, waiting) {
-    const received = info?.last_received_at && new Date(info.last_received_at);
-    const hasDelivery = Boolean(received && Number.isFinite(received.getTime()));
-    channel.status.textContent = !info ? "Не подключён" : !info.enabled ? "На паузе" : hasDelivery ? "Приём включён" : waiting;
-    channel.status.dataset.state = !info ? "idle" : !info.enabled ? "paused" : hasDelivery ? "ready" : "waiting";
+  function dateLabel(value) {
+    const time = Date.parse(value);
+    return Number.isFinite(time) ? dateFormat.format(time) : "";
+  }
+
+  function eventLabel(value, result) {
+    const date = dateLabel(value);
+    return date ? [date, result].filter(Boolean).join(" · ") : "Пока нет";
+  }
+
+  function viewStatus(channel, info, owner) {
+    const received = dateLabel(info?.last_received_at);
+    const lastTest = dateLabel(info?.last_test_at);
+    const webResult = info?.last_webhook_result;
+    const isGmail = Boolean(channel.gmailSync);
+    const syncAt = Date.parse(info?.last_gmail_sync_at);
+    const lastSync = Number.isFinite(syncAt);
+    const syncResult = info?.last_gmail_sync_result;
+    const latestArrival = Math.max(Date.parse(info?.last_received_at) || 0, Date.parse(info?.last_test_at) || 0);
+    const [label, state, hint] = (() => {
+      if (!info) return ["Не подключён", "idle", ""];
+      if (!info.enabled) return ["На паузе", "paused", "Возобновите приём, чтобы доставить новые заявки. Провайдер повторит недоставленные события по своим правилам."];
+      if (isGmail && lastSync && syncResult === "gmail_error") {
+        return ["Сбой чтения Gmail", "warning", "Откройте «Выполнения» в Apps Script и проверьте доступ к Gmail и настройки ярлыка. Затем запустите syncOndoGmail вручную."];
+      }
+      if (isGmail && lastSync && syncResult === "delivery_error") {
+        return ["Сбой доставки", "warning", "Откройте «Выполнения» в Apps Script и проверьте ONDO_ENDPOINT и ONDO_SECRET. Затем запустите syncOndoGmail вручную."];
+      }
+      if (isGmail && lastSync && Date.now() - Math.max(syncAt, latestArrival) > 20 * 60 * 1000) {
+        return ["Давно не было проверки", "warning", "Проверьте расписание Apps Script, запустите syncOndoGmail вручную и обновите статус."];
+      }
+      if (received || lastTest) return [received ? "Приём включён" : "Проба получена", "ready",
+        isGmail && !lastSync ? "Чтобы видеть проверки ярлыка без новых писем, обновите код Apps Script по инструкции и запустите syncOndoGmail." : ""];
+      if (!isGmail) return ["Ждём сообщение", "waiting", webResult === "ignored"
+        ? "Telegram связался с Ondo. Возьмите код в мастере запуска и отправьте его боту вместе с примером заявки в личном чате."
+        : "Начните пробу в мастере запуска или проверьте вебхук Telegram."];
+      if (lastSync && syncResult === "ok") return ["Ярлык проверяется", "ready",
+        "Возьмите код в мастере запуска, отправьте письмо с кодом в теме и примените настроенный ярлык."];
+      return ["Ждём проверку Gmail", "waiting", "Проверьте настройку ярлыка и обновите код Apps Script по инструкции. Запустите syncOndoGmail и обновите статус."];
+    })();
+
+    channel.status.textContent = label;
+    channel.status.dataset.state = state;
     channel.facts.hidden = !info;
-    channel.test.hidden = !info?.enabled || hasDelivery;
+    channel.next.hidden = !owner || !hint;
+    channel.next.textContent = owner ? hint : "";
     channel.deliveries.value.textContent = String(info?.received_count ?? 0);
-    channel.recent.value.textContent = hasDelivery ? dateFormat.format(received) : "Пока нет";
+    channel.recent.value.textContent = received || "Пока нет";
+    channel.lastTest.value.textContent = lastTest || "Пока нет";
+    channel.intake.value.textContent = eventLabel(info?.last_webhook_at, incomingResults[webResult]);
+    if (channel.gmailSync) channel.gmailSync.value.textContent = eventLabel(info?.last_gmail_sync_at, gmailSyncResults[syncResult]);
   }
 
   function close() {
@@ -90,7 +147,7 @@
     return result;
   }
 
-  function open({ client, workspace, user, notify = () => {} }) {
+  function open({ client, workspace, user, notify = () => {}, openLaunch }) {
     const config = window.ONDO_CONFIG;
     if (!client || !workspace?.id || !user?.id || !config?.url || !config.key) return;
     close();
@@ -110,8 +167,10 @@
     telegramLink.hidden = true;
     const telegramToggle = button("", "subtle", () => void setEnabled("telegram"));
     const emailToggle = button("", "subtle", () => void setEnabled("email"));
-    telegram.controls.append(telegramLink, telegramToggle);
-    email.controls.append(guide("Настройка Gmail ↗", "gmail-setup.html"), emailToggle);
+    const telegramTest = testButton("Telegram", "telegram");
+    const gmailTest = testButton("Gmail", "email");
+    telegram.controls.append(telegramLink, telegramTest, telegramToggle);
+    email.controls.append(guide("Настройка Gmail ↗", "gmail-setup.html"), gmailTest, emailToggle);
 
     const token = element("input", {
       type: "password", name: "bot_token", required: "", maxlength: "160",
@@ -125,6 +184,21 @@
       element("div", { class: "channel-actions" }, telegramSubmit, guide("BotFather ↗", "https://t.me/BotFather")));
     const telegramSetup = element("details", { class: "channel-setup", hidden: "" }, telegramSetupLabel, telegramForm);
     telegram.card.append(telegramSetup);
+
+    const telegramProbeToken = element("input", {
+      type: "password", name: "telegram_probe_token", required: "", maxlength: "121",
+      autocomplete: "off", autocapitalize: "none", spellcheck: "false"
+    });
+    const telegramProbeSubmit = element("button", { class: "button subtle", type: "submit" }, "Проверить вебхук");
+    const telegramProbeStatus = element("p", { class: "channel-probe-result", role: "status", hidden: "" });
+    const telegramProbeForm = element("form", { class: "stack channel-form", method: "post" },
+      element("p", { class: "channel-copy" }, "Введите токен подключённого бота. Ondo проверит адрес вебхука и очередь доставки в Telegram."),
+      element("label", {}, "Токен подключённого бота", telegramProbeToken),
+      element("div", { class: "channel-actions" }, telegramProbeSubmit), telegramProbeStatus);
+    const telegramProbe = element("details", { class: "channel-setup", hidden: "" },
+      element("summary", {}, "Проверить подключение в Telegram"), telegramProbeForm);
+    telegram.card.append(telegramProbe);
+    telegramProbe.addEventListener("toggle", () => { if (!telegramProbe.open) telegramProbeToken.value = ""; });
 
     const createKey = button("Создать ключ Gmail", "primary", () => void run("setup_email", {}, "Ключ Gmail создан"));
     const replaceKey = button("Выпустить новый ключ", "subtle", () => { emailConfirm.hidden = false; cancel.focus(); });
@@ -165,6 +239,7 @@
     dialog.addEventListener("close", () => {
       abort.abort();
       token.value = "";
+      telegramProbeToken.value = "";
       key.value = "";
       if (activeDialog === dialog) activeDialog = undefined;
       dialog.remove();
@@ -174,7 +249,7 @@
       event.preventDefault();
       if (!owner || busy) return;
       const botToken = token.value.trim();
-      if (!/^\d{5,20}:[A-Za-z0-9_-]{20,}$/.test(botToken)) {
+      if (!botTokenPattern.test(botToken)) {
         show("Проверьте токен. BotFather выдаёт число, двоеточие и секретную часть.", true);
         token.focus();
         return;
@@ -183,12 +258,25 @@
       void run("connect_telegram", { bot_token: botToken }, "Бот подключён. Отправьте ему пробное сообщение и обновите статус.");
     });
 
+    telegramProbeForm.addEventListener("submit", event => {
+      event.preventDefault();
+      if (!owner || busy || !channels?.telegram) return;
+      const botToken = telegramProbeToken.value.trim();
+      if (!botTokenPattern.test(botToken)) {
+        showTelegramProbe("Проверьте токен подключённого бота.", true);
+        telegramProbeToken.focus();
+        return;
+      }
+      telegramProbeToken.value = "";
+      void run("diagnose_telegram", { bot_token: botToken });
+    });
+
     function render() {
       const bot = channels?.telegram;
       const mail = channels?.email;
       if (channels) {
-        viewStatus(telegram, bot, "Ждём сообщение");
-        viewStatus(email, mail, "Ждём письмо");
+        viewStatus(telegram, bot, owner);
+        viewStatus(email, mail, owner);
       } else {
         for (const card of [telegram, email]) card.status.textContent = busy ? "Загружаем…" : "Статус недоступен";
       }
@@ -201,19 +289,34 @@
       }
 
       telegramSetup.hidden = !owner || !channels;
+      telegramProbe.hidden = !owner || !bot;
       telegramSetupLabel.textContent = bot ? "Переподключить бота" : "Подключить бота";
       telegramSubmit.textContent = bot ? "Переподключить" : "Подключить бота";
       telegramToggle.hidden = !owner || !bot;
       emailToggle.hidden = !owner || !mail;
+      telegramTest.hidden = !owner || !bot?.enabled || typeof openLaunch !== "function";
+      gmailTest.hidden = !owner || !mail?.enabled || typeof openLaunch !== "function";
       telegramToggle.textContent = bot?.enabled ? "Приостановить" : "Возобновить приём";
       emailToggle.textContent = mail?.enabled ? "Приостановить" : "Возобновить приём";
       telegramToggle.setAttribute("aria-label", telegramToggle.textContent + " Telegram");
       emailToggle.setAttribute("aria-label", emailToggle.textContent + " почты");
       createKey.hidden = !owner || !channels || Boolean(mail);
       replaceKey.hidden = !owner || !mail;
-      for (const control of [refresh, token, telegramSubmit, telegramToggle, emailToggle, createKey, replaceKey, confirm]) {
+      for (const control of [refresh, token, telegramSubmit, telegramProbeToken, telegramProbeSubmit,
+        telegramToggle, emailToggle, telegramTest, gmailTest, createKey, replaceKey, confirm]) {
         control.disabled = busy;
       }
+    }
+
+    function testButton(provider, channel) {
+      const start = button("Пробная заявка", "subtle", () => {
+        if (!owner || busy || !channels?.[channel]?.enabled || typeof openLaunch !== "function") return;
+        dialog.close();
+        openLaunch(channel);
+      });
+      start.hidden = true;
+      start.setAttribute("aria-label", `Пробная заявка · ${provider}`);
+      return start;
     }
 
     function show(text, danger = false) {
@@ -222,17 +325,48 @@
       notice.classList.toggle("error", danger);
     }
 
+    function showTelegramProbe(text, danger = false) {
+      telegramProbeStatus.hidden = !text;
+      telegramProbeStatus.textContent = text;
+      telegramProbeStatus.classList.toggle("error", danger);
+    }
+
+    function showTelegramDiagnosis(diagnosis) {
+      if (diagnosis?.state === "missing") {
+        showTelegramProbe("В Telegram не настроен вебхук. Переподключите бота с текущим токеном в Ondo.", true);
+      } else if (diagnosis?.state === "different_endpoint") {
+        showTelegramProbe("Telegram отправляет сообщения по другому адресу. Проверьте подключение в другом сервисе и повторите настройку Ondo.", true);
+      } else if (diagnosis?.state === "ready") {
+        const pending = Number.isSafeInteger(diagnosis.pending_count) && diagnosis.pending_count >= 0
+          ? `Ожидают доставки в Telegram: ${diagnosis.pending_count}.` : "";
+        const lastError = dateLabel(diagnosis.last_error_at);
+        const guidance = diagnosis.pending_count > 0
+          ? "Проверьте, включён ли приём в Ondo, и обновите статус позже." : "";
+        showTelegramProbe(["Вебхук Telegram направлен в это пространство.", pending,
+          lastError && `Последняя ошибка по данным Telegram: ${lastError}.`, guidance].filter(Boolean).join(" "));
+      } else {
+        throw new Error("request_failed");
+      }
+    }
+
     async function run(action, params, success = "") {
       if (busy || (action !== "status" && !owner)) return;
       busy = true;
-      show(action === "status" ? "Проверяем состояние каналов…" : "Сохраняем подключение…");
+      if (action === "diagnose_telegram") {
+        show("");
+        showTelegramProbe("Проверяем вебхук Telegram…");
+      } else {
+        show(action === "status" ? "Проверяем состояние каналов…" : "Сохраняем подключение…");
+      }
       render();
       try {
         const result = await call({ client, workspace, signal: abort.signal }, action, params);
         if (!dialog.open) return;
         if (!result?.channels || typeof result.channels !== "object") throw new Error("request_failed");
         channels = result.channels;
+        if (action === "diagnose_telegram") showTelegramDiagnosis(result.telegram_diagnostic);
         if (action === "connect_telegram") {
+          showTelegramProbe("");
           telegramSetup.open = false;
           telegramSetupLabel.focus();
         }
@@ -250,8 +384,14 @@
         show(success);
       } catch (error) {
         if (!abort.signal.aborted && dialog.open) {
-          const fallback = action === "status" ? "Не удалось получить статусы каналов. Попробуйте снова." : "Не удалось обновить подключение. Попробуйте снова.";
-          show(Object.hasOwn(errors, error.message) ? errors[error.message] : fallback, true);
+          if (action === "diagnose_telegram") {
+            const message = Object.hasOwn(errors, error.message)
+              ? errors[error.message] : "Не удалось проверить вебхук Telegram. Попробуйте снова.";
+            showTelegramProbe(message, true);
+          } else {
+            const fallback = action === "status" ? "Не удалось получить статусы каналов. Попробуйте снова." : "Не удалось обновить подключение. Попробуйте снова.";
+            show(Object.hasOwn(errors, error.message) ? errors[error.message] : fallback, true);
+          }
         }
       } finally {
         busy = false;

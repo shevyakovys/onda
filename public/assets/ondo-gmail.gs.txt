@@ -4,6 +4,8 @@ const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me/';
 const PAGE_SIZE = 25;
 const SKIP_LABELS = ['SENT', 'DRAFT', 'SPAM', 'TRASH'];
 
+class OndoDeliveryError_ extends Error {}
+
 function installOndoGmail() {
   return withOndoLock_(function () {
     const config = readOndoConfig_();
@@ -43,15 +45,22 @@ function syncOndoGmail() {
       throw new Error('Выполните installOndoGmail после настройки скрипта.');
     }
 
-    const gmailToken = ScriptApp.getOAuthToken();
+    let count;
     try {
-      const count = state.recovery
-        ? recoverOndoGmail_(config, state, gmailToken)
-        : syncOndoHistory_(config, state, gmailToken);
-      console.log('Ondo: обработано сообщений — ' + count);
-    } finally {
-      saveOndoState_(config.props, state);
+      const gmailToken = ScriptApp.getOAuthToken();
+      try {
+        count = state.recovery
+          ? recoverOndoGmail_(config, state, gmailToken)
+          : syncOndoHistory_(config, state, gmailToken);
+      } finally {
+        saveOndoState_(config.props, state);
+      }
+    } catch (error) {
+      reportOndoSync_(config, error instanceof OndoDeliveryError_ ? 'delivery_error' : 'gmail_error');
+      throw error;
     }
+    reportOndoSync_(config, 'ok');
+    console.log('Ondo: обработано сообщений — ' + count);
   });
 }
 
@@ -195,21 +204,41 @@ function deliverOndoMessage_(config, state, token, id) {
   const text = clippedOndoText_(plainOndoPart_(message.payload) || message.snippet, 4000);
   if (!from || (!subject && !text)) return;
 
-  const response = UrlFetchApp.fetch(config.endpoint, {
+  let response;
+  try {
+    response = postToOndo_(config, { id, from, subject, text });
+  } catch {
+    throw new OndoDeliveryError_('Не удалось связаться с Ondo. Доставка письма будет повторена.');
+  }
+  const status = response.getResponseCode();
+  if (status >= 200 && status < 300) return;
+  if (status === 401) throw new OndoDeliveryError_('Ondo отклонил ключ. Обновите свойство ONDO_SECRET.');
+  if (status === 503 && /"code"\s*:\s*"channel_paused"/.test(response.getContentText())) {
+    throw new OndoDeliveryError_('Приём почты приостановлен. Письмо будет проверено повторно.');
+  }
+  throw new OndoDeliveryError_('Ondo не принял письмо: HTTP ' + status + '. Доставка будет повторена.');
+}
+
+function postToOndo_(config, data) {
+  return UrlFetchApp.fetch(config.endpoint, {
     method: 'post',
     contentType: 'application/json',
     headers: { Authorization: 'Bearer ' + config.secret },
-    payload: JSON.stringify({ id, from, subject, text }),
+    payload: JSON.stringify(data),
     followRedirects: false,
     muteHttpExceptions: true
   });
-  const status = response.getResponseCode();
-  if (status >= 200 && status < 300) return;
-  if (status === 401) throw new Error('Ondo отклонил ключ. Обновите свойство ONDO_SECRET.');
-  if (status === 503 && /"code"\s*:\s*"channel_paused"/.test(response.getContentText())) {
-    throw new Error('Приём почты приостановлен. Письмо будет проверено повторно.');
+}
+
+function reportOndoSync_(config, result) {
+  try {
+    const status = postToOndo_(config, { type: 'gmail_sync', result }).getResponseCode();
+    if (status === 401) console.log('Ondo отклонил ключ проверки. Проверьте ONDO_SECRET в свойствах скрипта.');
+    else if (status < 200 || status >= 300) console.log('Не удалось передать в Ondo состояние синхронизации.');
+  } catch {
+    // A diagnostic request must not affect email delivery or retry state.
+    console.log('Не удалось передать в Ondo состояние синхронизации.');
   }
-  throw new Error('Ondo не принял письмо: HTTP ' + status + '. Доставка будет повторена.');
 }
 
 function mimeHeader_(headers, name) {
