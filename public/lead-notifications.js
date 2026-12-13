@@ -76,15 +76,18 @@
     function rowFor(notification) {
       const title = element("strong", {}, notification.title || "Назначена заявка");
       const created = new Date(notification.created_at);
+      const transferred = Boolean(notification.superseded_at);
+      const unread = !transferred && !notification.read_at;
       const labels = element("span", { class: "lead-notification-labels" },
-        element("span", { class: "lead-notification-pill" }, notification.read_at ? "Прочитано" : "Новое"));
+        element("span", { class: "lead-notification-pill" }, transferred ? "Заявка передана" : unread ? "Новое" : "Прочитано"));
       if (notification.is_test) labels.append(element("span", { class: "lead-notification-pill" }, "Пробная заявка"));
       if (Number.isFinite(created.getTime())) {
         labels.append(element("time", { datetime: created.toISOString() }, date.format(created)));
       }
 
       const action = button("", "lead-notification-row", () => void follow(notification));
-      action.dataset.unread = String(!notification.read_at);
+      action.dataset.unread = String(unread);
+      action.dataset.transferred = String(transferred);
       action.append(element("span", { class: "lead-notification-row-body" }, title, labels),
         element("span", { class: "lead-notification-arrow", "aria-hidden": "true" }, "↗"));
       return element("li", {}, action);
@@ -105,9 +108,9 @@
       showStatus("Загружаем уведомления…");
 
       try {
-        let query = client.from("lead_notifications").select("id,lead_id,title,created_at,read_at,is_test")
+        let query = client.from("lead_notifications").select("id,lead_id,title,created_at,read_at,is_test,superseded_at")
           .eq("workspace_id", workspace.id).eq("recipient_id", user.id);
-        if (unreadOnly) query = query.is("read_at", null);
+        if (unreadOnly) query = query.is("read_at", null).is("superseded_at", null);
         const { data: rows, error } = await query.order("created_at", { ascending: false })
           .order("id", { ascending: false }).range(start, start + pageSize);
         if (!dialog.open || request !== generation) return;
@@ -138,8 +141,10 @@
       opening = true;
       showStatus("Открываем заявку…");
       try {
-        const { data: readAt, error } = await client.rpc("mark_lead_notification_read", { p_notification_id: notification.id });
-        if (error || !readAt) throw error || new Error("Notification unavailable");
+        if (!notification.superseded_at) {
+          const { data: readAt, error } = await client.rpc("mark_lead_notification_read", { p_notification_id: notification.id });
+          if (error || !readAt) throw error || new Error("Notification unavailable");
+        }
       } catch {
         if (dialog.open) {
           showStatus("Не удалось открыть уведомление. Попробуйте ещё раз.", true);

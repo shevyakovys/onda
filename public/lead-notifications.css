@@ -90,3 +90,8 @@
   border-color: #775e97;
   background: #3a2a4f;
 }
+
+.lead-notification-row[data-transferred="true"] .lead-notification-pill:first-child {
+  color: #d3c7dd;
+  background: #292333;
+}

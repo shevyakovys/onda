@@ -24,12 +24,15 @@ let workspace = null;
 let leads = [];
 let selected = null;
 let filter = "all";
+let assignmentFilter = "all";
 let queueState = "";
 let fetchGeneration = 0;
 let accountGeneration = 0;
 let eventsGeneration = 0;
 let unreadGeneration = 0;
 let deliveryGeneration = 0;
+let assignmentGeneration = 0;
+let assigningLead = null;
 let toastTimer;
 let authMode = "login";
 let authBusy = false;
@@ -107,6 +110,9 @@ function render() {
   for (const button of document.querySelectorAll("[data-filter]")) {
     button.setAttribute("aria-pressed", String(filter === button.dataset.filter));
   }
+  for (const button of document.querySelectorAll("[data-assignment-filter]")) {
+    button.setAttribute("aria-pressed", String(assignmentFilter === button.dataset.assignmentFilter));
+  }
 
   const query = $("search").value.trim().toLocaleLowerCase("ru");
   const source = $("source-filter").value;
@@ -115,7 +121,10 @@ function render() {
       (filter === "automated" && lead.automation_rule_name) ||
       (filter === "attention" && (lead.status === "new" || isLate(lead, now)));
     const fields = [lead.name, lead.company, lead.contact, lead.request, lead.owner, lead.next_step, lead.automation_rule_name, lead.intake_topic];
-    return matchesStatus && (!source || lead.source === source) &&
+    const matchesAssignment = assignmentFilter === "all" ||
+      (assignmentFilter === "mine" && lead.assignee_id === user?.id) ||
+      (assignmentFilter === "unassigned" && !lead.assignee_id);
+    return matchesStatus && matchesAssignment && (!source || lead.source === source) &&
       fields.join(" ").toLocaleLowerCase("ru").includes(query);
   });
   const items = result.map(lead => renderLead(lead, now));
@@ -158,7 +167,10 @@ function renderLead(lead, now) {
   node.querySelector(".initials").textContent = lead.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("");
   node.querySelector("strong").textContent = lead.name;
   node.querySelector(".lead-request").textContent = lead.request;
-  node.querySelector("small").textContent = [lead.source, lead.intake_topic, lead.owner].filter(Boolean).join(" · ");
+  const owner = lead.owner?.trim();
+  let ownerLabel = owner ? `${owner} · без назначения` : "Без ответственного";
+  if (lead.assignee_id) ownerLabel = lead.assignee_id === user?.id ? "Вы" : owner || "Участник команды";
+  node.querySelector("small").textContent = [lead.source, lead.intake_topic, ownerLabel].filter(Boolean).join(" · ");
   node.querySelector(".lead-next").textContent = lead.next_step || "—";
   node.querySelector(".automation-badge").hidden = !lead.automation_rule_name;
   const badge = node.querySelector(".badge");
@@ -218,13 +230,20 @@ function watchLeadList(workspaceId) {
   if (leadChannel) void client.removeChannel(leadChannel);
   leadChannel = null;
   if (!workspaceId) return;
-  leadChannel = client.channel(`leads:${workspaceId}`).on("postgres_changes", {
-    event: "INSERT", schema: "public", table: "leads", filter: `workspace_id=eq.${workspaceId}`
-  }, (event) => {
+  const scope = { schema: "public", table: "leads", filter: `workspace_id=eq.${workspaceId}` };
+  const refreshQueue = event => {
     if (workspace?.id !== workspaceId || document.hidden || event.new?.is_test) return;
+    if (selected && event.new?.id === selected.id && assigningLead !== selected &&
+      event.new.assignment_revision > (selected.assignment_revision ?? 0)) {
+      showLeadAssignmentChange(selected, event.new);
+    }
     clearTimeout(leadRefreshTimer);
     leadRefreshTimer = setTimeout(() => { void loadLeadList(true); }, 400);
-  }).on("postgres_changes", {
+  };
+  leadChannel = client.channel(`leads:${workspaceId}`)
+    .on("postgres_changes", { event: "INSERT", ...scope }, refreshQueue)
+    .on("postgres_changes", { event: "UPDATE", ...scope }, refreshQueue)
+    .on("postgres_changes", {
     event: "*", schema: "public", table: "lead_notifications", filter: `workspace_id=eq.${workspaceId}`
   }, (event) => {
     if (workspace?.id !== workspaceId || document.hidden) return;
@@ -249,7 +268,7 @@ async function loadUnreadNotifications(workspaceId = workspace?.id) {
     return;
   }
   const { count, error } = await client.from("lead_notifications").select("id", { count: "exact", head: true })
-    .eq("workspace_id", workspaceId).eq("recipient_id", user.id).is("read_at", null);
+    .eq("workspace_id", workspaceId).eq("recipient_id", user.id).is("read_at", null).is("superseded_at", null);
   if (generation === unreadGeneration && !error) showUnread(count);
 }
 
@@ -309,6 +328,7 @@ async function loadWorkspaces(preferredId) {
     window.OndoQuoteLaunch?.close();
     window.OndoChannelLaunch?.close();
     window.OndoLeadNotifications?.close();
+    $("lead-dialog").close();
     showUnread(0);
     watchLeadList(workspace?.id);
     ++fetchGeneration;
@@ -355,6 +375,7 @@ function onSession(session, event) {
 
 function resetFilters() {
   filter = "all";
+  assignmentFilter = "all";
   $("search").value = "";
   $("source-filter").value = "";
 }
@@ -505,6 +526,7 @@ function openLead(lead) {
   $("note-form").reset();
   for (const error of $("lead-dialog").querySelectorAll("[data-error]")) setMessage(error, "");
   if (!$("lead-dialog").open) $("lead-dialog").showModal();
+  void loadLeadAssignment(lead);
   void loadEvents(lead);
   void loadLeadDelivery(lead);
 }
@@ -521,6 +543,134 @@ async function openLeadById(id) {
   openLead(data);
 }
 
+function syncAssignmentSubmit() {
+  const recipient = $("lead-assignment-recipient");
+  const submit = $("lead-assignment-submit");
+  submit.disabled = recipient.disabled || !selected || assigningLead === selected ||
+    (recipient.value || null) === (selected.assignee_id || null);
+  submit.textContent = recipient.value
+    ? selected?.assignee_id ? "Передать заявку" : "Назначить"
+    : "Снять назначение";
+}
+
+async function loadLeadAssignment(lead) {
+  const generation = ++assignmentGeneration;
+  const form = $("lead-assignment-form");
+  const recipient = $("lead-assignment-recipient");
+  const edit = $("lead-edit").elements;
+  const status = $("lead-assignment-status");
+  const error = $("lead-assignment-error");
+  const mine = lead.assignee_id === user?.id;
+  const canTransfer = workspace?.owner_id === user?.id || mine;
+  const claimOnly = !canTransfer && !lead.assignee_id;
+  const editable = !lead.is_test && (canTransfer || claimOnly);
+  $("lead-assignment-panel").hidden = false;
+  $("lead-assignee").textContent = lead.assignee_id ? (mine ? "Вы" : lead.owner || "Участник команды") : "Без ответственного";
+  $("lead-owner-field").hidden = edit.owner.disabled = Boolean(lead.assignee_id);
+  form.hidden = !editable;
+  recipient.replaceChildren(option("", claimOnly ? "Выберите себя" : "Без ответственного"));
+  recipient.disabled = true;
+  syncAssignmentSubmit();
+  setMessage(error, "");
+  if (!editable) {
+    setMessage(status, lead.is_test ? "Назначение зафиксировано при проверке." : "Передать заявку может её ответственный или владелец пространства.");
+    return;
+  }
+  setMessage(status, "Загружаем участников…");
+  const workspaceId = workspace.id;
+  try {
+    const { data: members, error: rosterError } = await client.rpc("list_workspace_members", { p_workspace_id: workspaceId });
+    if (generation !== assignmentGeneration || selected !== lead || workspace?.id !== workspaceId) return;
+    if (rosterError || !Array.isArray(members)) throw rosterError || new Error("Members unavailable");
+    const visibleMembers = claimOnly ? members.filter(member => member.user_id === user.id) : members;
+    for (const member of visibleMembers) {
+      if (member.user_id && member.email) {
+        recipient.add(option(member.user_id, member.user_id === user.id ? `${member.email} · вы` : member.email));
+      }
+    }
+    recipient.value = lead.assignee_id || "";
+    recipient.disabled = false;
+    syncAssignmentSubmit();
+    setMessage(status, claimOnly ? "Назначьте себя ответственным за заявку." : "Новый ответственный получит уведомление в Ondo.");
+  } catch {
+    if (generation === assignmentGeneration) {
+      setMessage(status, "");
+      setMessage(error, "Участники не загрузились. Откройте карточку ещё раз.");
+    }
+  }
+}
+
+function showLeadAssignmentChange(lead, saved) {
+  lead.assignee_id = saved.assignee_id;
+  lead.assignment_revision = saved.assignment_revision;
+  lead.owner = saved.owner;
+  $("lead-edit").elements.owner.value = lead.owner || "";
+  void loadLeadAssignment(lead);
+  void loadLeadDelivery(lead);
+  void loadEvents(lead);
+}
+
+async function submitLeadAssignment(event) {
+  event.preventDefault();
+  const lead = selected;
+  const workspaceId = workspace?.id;
+  const recipient = $("lead-assignment-recipient");
+  const errorBox = $("lead-assignment-error");
+  if (!lead || !workspaceId || $("lead-assignment-submit").disabled) return;
+
+  const assignment = recipient.value || null;
+  assigningLead = lead;
+  recipient.disabled = true;
+  syncAssignmentSubmit();
+  setMessage(errorBox, "");
+  let reloading = false;
+  const isCurrent = () => selected === lead && workspace?.id === workspaceId;
+  try {
+    const { data, error } = await client.rpc("assign_lead", {
+      p_workspace_id: workspaceId, p_lead_id: lead.id, p_recipient_id: assignment,
+      p_expected_revision: lead.assignment_revision ?? 0
+    });
+    if (error || !data?.id) throw error || new Error("Assignment unavailable");
+    if (isCurrent()) {
+      reloading = true;
+      showLeadAssignmentChange(lead, data);
+      notify(assignment ? "Ответственный назначен" : "Назначение снято");
+    }
+    if (workspace?.id === workspaceId) {
+      void loadLeadList(true);
+      void loadUnreadNotifications(workspaceId);
+    }
+  } catch (error) {
+    if (!isCurrent()) return;
+    if (error?.code === "40001") {
+      try {
+        const { data } = await client.from("leads").select("id,assignee_id,assignment_revision,owner")
+          .eq("workspace_id", workspaceId).eq("id", lead.id).maybeSingle();
+        if (!isCurrent()) return;
+        if (data) {
+          reloading = true;
+          showLeadAssignmentChange(lead, data);
+          void loadLeadList(true);
+          notify("Ответственный уже изменился");
+        }
+      } catch {
+        // Keep the existing assignment visible until the workspace can reconnect.
+      }
+      if (!reloading) setMessage(errorBox, "Ответственный уже изменился. Откройте карточку ещё раз.");
+    } else {
+      const message = {
+        assignment_forbidden: "Право на передачу заявки изменилось. Откройте карточку ещё раз.",
+        assignment_recipient_unavailable: "Участник больше недоступен. Откройте карточку ещё раз."
+      }[error?.message];
+      setMessage(errorBox, message || "Назначение не сохранилось. Попробуйте ещё раз.");
+    }
+  } finally {
+    if (assigningLead === lead) assigningLead = null;
+    if (isCurrent() && !reloading) recipient.disabled = false;
+    if (isCurrent()) syncAssignmentSubmit();
+  }
+}
+
 async function loadLeadDelivery(lead) {
   const generation = ++deliveryGeneration;
   const panel = $("lead-delivery");
@@ -528,7 +678,7 @@ async function loadLeadDelivery(lead) {
   panel.hidden = true;
   if (!lead.assignee_id || !user || !workspace) return;
   const { data, error } = await client.from("lead_notifications").select("recipient_name,created_at,read_at")
-    .eq("workspace_id", workspace.id).eq("lead_id", lead.id).maybeSingle();
+    .eq("workspace_id", workspace.id).eq("lead_id", lead.id).is("superseded_at", null).maybeSingle();
   if (generation !== deliveryGeneration || selected?.id !== lead.id) return;
   if (!data && !error) return;
   message.textContent = error ? "Статус доставки не загрузился." : [
@@ -556,6 +706,7 @@ async function loadEvents(lead) {
     if (event.kind === "note") title = event.note;
     if (event.kind === "status_changed") title = "Статус изменён: " + STATUSES[event.new_status];
     if (event.kind === "automation_applied") title = "Применено правило «" + event.note + "»";
+    if (event.kind === "assignment_changed") title = "Назначение · " + event.note;
     const label = document.createElement("span");
     label.textContent = title;
     const time = document.createElement("time");
@@ -569,10 +720,12 @@ async function loadEvents(lead) {
 async function saveLead(data) {
   const lead = selected;
   if (!lead) return;
-  const values = { ...fields(data, ["status", "owner", "next_step"]), ...dateAndAmount(data) };
+  const values = { ...fields(data, ["status", "next_step"]), ...dateAndAmount(data) };
+  if (!lead.assignee_id && data.has("owner")) Object.assign(values, fields(data, ["owner"]));
   if (!user || !workspace) throw new Error("Workspace unavailable");
-  const { data: updated, error } = await client.from("leads").update(values)
-    .eq("id", lead.id).eq("workspace_id", workspace.id).select("id").single();
+  let update = client.from("leads").update(values).eq("id", lead.id).eq("workspace_id", workspace.id);
+  if (Object.hasOwn(values, "owner")) update = update.eq("assignment_revision", lead.assignment_revision ?? 0);
+  const { data: updated, error } = await update.select("id").single();
   if (error || !updated) throw error || new Error("Lead unavailable");
   if (selected === lead) {
     Object.assign(lead, values);
@@ -717,15 +870,24 @@ for (const button of document.querySelectorAll("button[data-close]")) {
 for (const button of document.querySelectorAll("[data-filter]")) {
   button.onclick = () => setFilter(filter === button.dataset.filter ? "all" : button.dataset.filter);
 }
+for (const button of document.querySelectorAll("[data-assignment-filter]")) {
+  button.onclick = () => {
+    assignmentFilter = button.dataset.assignmentFilter;
+    render();
+  };
+}
 $("lead-dialog").addEventListener("close", () => {
   ++eventsGeneration;
   ++deliveryGeneration;
+  ++assignmentGeneration;
   selected = null;
   $("lead-edit").querySelector("button[type=submit]").textContent = "Сохранить изменения";
 });
 $("lead-edit").addEventListener("input", () => {
   $("lead-edit").querySelector("button[type=submit]").textContent = "Сохранить изменения";
 });
+$("lead-assignment-recipient").addEventListener("change", syncAssignmentSubmit);
+$("lead-assignment-form").addEventListener("submit", submitLeadAssignment);
 $("settings").onclick = () => openWorkspacePanel("settings");
 $("share-form").onclick = $("public-form-start").onclick = () => openWorkspacePanel("form");
 $("channels-start").onclick = openChannels;

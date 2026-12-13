@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0c0f">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Кабинет Ondo</title>
-  <link rel="stylesheet" href="app.css?v=quote-launch">
+  <link rel="stylesheet" href="app.css?v=team-assignments">
   <link rel="stylesheet" href="workspace.css?v=split-views">
   <link rel="stylesheet" href="automation.css?v=draft-comparison">
   <link rel="stylesheet" href="channels.css?v=diagnostics">
@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="workflow-library.css">
   <link rel="stylesheet" href="quote-launch.css?v=channel-launch">
   <link rel="stylesheet" href="channel-launch.css">
-  <link rel="stylesheet" href="lead-notifications.css">
+  <link rel="stylesheet" href="lead-notifications.css?v=team-assignments">
   <script defer src="config.js"></script>
   <script defer src="vendor/supabase.js"></script>
   <script defer src="workspace.js?v=split-views"></script>
@@ -24,8 +24,8 @@
   <script defer src="workflow-library.js?v=choice-intake"></script>
   <script defer src="quote-launch.js?v=channel-launch"></script>
   <script defer src="channel-launch.js"></script>
-  <script defer src="lead-notifications.js"></script>
-  <script defer src="app.js?v=channel-diagnostics"></script>
+  <script defer src="lead-notifications.js?v=team-assignments"></script>
+  <script defer src="app.js?v=team-assignments"></script>
 </head>
 <body>
   <p id="app-loading" class="app-loading" role="status">Открываем Ondo…</p>
@@ -135,8 +135,16 @@
                 <button type="button" class="button export" id="export"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0 3-3m-3 3L7 9M4 13v3h12v-3"/></svg>Экспорт CSV</button>
               </div>
             </div>
+            <div class="assignment-toolbar">
+              <span class="assignment-caption" id="assignment-filters-label">Назначение</span>
+              <div class="assignment-filters" id="assignment-filters" role="group" aria-labelledby="assignment-filters-label">
+                <button type="button" data-assignment-filter="all" aria-pressed="true" aria-controls="lead-list">Все заявки</button>
+                <button type="button" data-assignment-filter="mine" aria-pressed="false" aria-controls="lead-list">Мои заявки</button>
+                <button type="button" data-assignment-filter="unassigned" aria-pressed="false" aria-controls="lead-list">Без ответственного</button>
+              </div>
+            </div>
             <div class="toolbar">
-              <div class="filters" id="filters" aria-label="Фильтры заявок">
+              <div class="filters" id="filters" role="group" aria-label="Статус и обработка">
                 <button type="button" data-filter="all" aria-pressed="true">Все</button>
                 <button type="button" data-filter="attention" aria-pressed="false">Требуют внимания</button>
                 <button type="button" data-filter="new" aria-pressed="false">Новые</button>
@@ -170,8 +178,24 @@
       <h3 id="lead-delivery-title">Уведомление в Ondo</h3><p id="lead-delivery-text" role="status"></p>
     </section>
     <div class="details-grid"><div><span>Контакт</span><strong id="lead-contact"></strong></div><div><span>Компания</span><strong id="lead-company"></strong></div></div>
+    <section class="lead-assignment" id="lead-assignment-panel" aria-labelledby="lead-assignment-title" hidden>
+      <div class="lead-assignment-heading">
+        <h3 id="lead-assignment-title">Ответственный в Ondo</h3>
+        <strong id="lead-assignee" class="lead-assignee">Не назначен</strong>
+      </div>
+      <p class="lead-assignment-status" id="lead-assignment-status" role="status" hidden></p>
+      <form class="stack lead-assignment-form" id="lead-assignment-form" hidden>
+        <label for="lead-assignment-recipient">Участник команды
+          <select id="lead-assignment-recipient" name="recipient" aria-describedby="lead-assignment-error">
+            <option value="">Не назначен</option>
+          </select>
+        </label>
+        <button class="button subtle" id="lead-assignment-submit" type="submit">Назначить</button>
+        <p class="error" id="lead-assignment-error" role="alert" hidden></p>
+      </form>
+    </section>
     <form id="lead-edit" class="stack"><div class="fields">
-      <label>Статус<select name="status" data-statuses></select></label><label>Ответственный<input name="owner" maxlength="120" placeholder="Имя"></label>
+      <label>Статус<select name="status" data-statuses></select></label><label id="lead-owner-field">Подпись ответственного<input name="owner" maxlength="120" placeholder="Имя или роль"></label>
       <label class="wide">Следующий шаг<input name="next_step" maxlength="300" placeholder="Например, отправить расчёт"></label>
       <label>Срок<input name="due_at" type="datetime-local"></label><label>Сумма, ₽<input name="amount" type="number" min="0" max="999999999.99" step=".01"></label>
     </div><p class="error" data-error role="alert" hidden></p><button class="button primary" type="submit">Сохранить изменения</button></form>
@@ -185,7 +209,7 @@
       <label>Имя клиента<input name="name" maxlength="120" required autofocus></label><label>Компания<input name="company" maxlength="160"></label>
       <label>Контакт<input name="contact" maxlength="160" placeholder="Почта или телефон"></label><label>Канал<select name="source" data-sources></select></label>
       <label class="wide">Обращение<textarea name="request" maxlength="2000" rows="3" required></textarea></label>
-      <label>Ответственный<input name="owner" maxlength="120"></label><label>Сумма, ₽<input name="amount" type="number" min="0" max="999999999.99" step=".01"></label>
+      <label>Подпись ответственного<input name="owner" maxlength="120" placeholder="Имя или роль"></label><label>Сумма, ₽<input name="amount" type="number" min="0" max="999999999.99" step=".01"></label>
     </div><p class="error" data-error role="alert" hidden></p><button class="button primary" type="submit">Добавить заявку</button></form>
   </dialog>
 
