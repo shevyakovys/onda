@@ -4,6 +4,10 @@
   const date = new Intl.DateTimeFormat("ru-RU", {
     day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"
   });
+  const deadlineLabels = new Map([
+    ["deadline_soon", "Срок приближается"],
+    ["deadline_overdue", "Срок прошёл"]
+  ]);
   const pageSize = 25;
   let activeDialog;
 
@@ -47,7 +51,7 @@
     const controls = element("div", { class: "lead-notification-controls" },
       element("div", { class: "lead-notification-filters", role: "group", "aria-label": "Какие уведомления показать" }, all, unread), reload);
     const status = element("p", { class: "lead-notification-state", role: "status", hidden: "" });
-    const list = element("ul", { class: "lead-notification-list", "aria-label": "Назначенные вам заявки" });
+    const list = element("ul", { class: "lead-notification-list", "aria-label": "Уведомления о заявках" });
     const more = button("Показать ещё", "button subtle", () => void loadPage(true));
     more.hidden = true;
 
@@ -74,20 +78,33 @@
     }
 
     function rowFor(notification) {
-      const title = element("strong", {}, notification.title || "Назначена заявка");
+      const deadlineLabel = deadlineLabels.get(notification.notice_kind);
+      const title = element("strong", {}, notification.title || (deadlineLabel ? "Заявка" : "Назначена заявка"));
       const created = new Date(notification.created_at);
-      const transferred = Boolean(notification.superseded_at);
-      const unread = !transferred && !notification.read_at;
+      const superseded = Boolean(notification.superseded_at);
+      const transferred = superseded && !deadlineLabel;
+      const obsolete = superseded && Boolean(deadlineLabel);
+      const unread = !superseded && !notification.read_at;
+      const state = superseded ? (transferred ? "Заявка передана" : "Неактуально") : (unread ? "Новое" : "Прочитано");
       const labels = element("span", { class: "lead-notification-labels" },
-        element("span", { class: "lead-notification-pill" }, transferred ? "Заявка передана" : unread ? "Новое" : "Прочитано"));
+        element("span", { class: "lead-notification-pill" }, state));
+      if (deadlineLabel) {
+        labels.append(element("span", { class: "lead-notification-pill lead-notification-kind", "data-kind": notification.notice_kind }, deadlineLabel));
+        const deadline = new Date(notification.deadline_at || NaN);
+        if (Number.isFinite(deadline.getTime())) {
+          labels.append(element("span", { class: "lead-notification-deadline" }, "Срок",
+            element("time", { datetime: deadline.toISOString() }, date.format(deadline))));
+        }
+      }
       if (notification.is_test) labels.append(element("span", { class: "lead-notification-pill" }, "Пробная заявка"));
-      if (Number.isFinite(created.getTime())) {
+      if (!deadlineLabel && Number.isFinite(created.getTime())) {
         labels.append(element("time", { datetime: created.toISOString() }, date.format(created)));
       }
 
       const action = button("", "lead-notification-row", () => void follow(notification));
       action.dataset.unread = String(unread);
       action.dataset.transferred = String(transferred);
+      action.dataset.obsolete = String(obsolete);
       action.append(element("span", { class: "lead-notification-row-body" }, title, labels),
         element("span", { class: "lead-notification-arrow", "aria-hidden": "true" }, "↗"));
       return element("li", {}, action);
@@ -108,7 +125,7 @@
       showStatus("Загружаем уведомления…");
 
       try {
-        let query = client.from("lead_notifications").select("id,lead_id,title,created_at,read_at,is_test,superseded_at")
+        let query = client.from("lead_notifications").select("id,lead_id,title,created_at,read_at,is_test,superseded_at,notice_kind,deadline_at")
           .eq("workspace_id", workspace.id).eq("recipient_id", user.id);
         if (unreadOnly) query = query.is("read_at", null).is("superseded_at", null);
         const { data: rows, error } = await query.order("created_at", { ascending: false })
@@ -123,7 +140,7 @@
         }
         offset = start + Math.min(rows.length, pageSize);
         more.hidden = rows.length <= pageSize;
-        showStatus(listed.size ? "" : unreadOnly ? "Непрочитанных уведомлений нет." : "Здесь появятся заявки, назначенные вам.");
+        showStatus(listed.size ? "" : unreadOnly ? "Непрочитанных уведомлений нет." : "Здесь появятся назначения и напоминания о сроках.");
       } catch {
         if (!dialog.open || request !== generation) return;
         showStatus("Не удалось загрузить уведомления. Попробуйте обновить список.", true);

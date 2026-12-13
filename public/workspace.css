@@ -156,6 +156,37 @@
   margin: 0;
 }
 
+.ondo-workspace-deadline {
+  display: grid;
+  gap: 12px;
+}
+
+.ondo-workspace-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ondo-workspace-check input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: revert;
+  background: revert;
+  accent-color: var(--settings-accent);
+}
+
+.ondo-workspace-deadline select:disabled {
+  color: var(--settings-muted);
+}
+
 .ondo-workspace-field {
   display: grid;
   min-width: 0;

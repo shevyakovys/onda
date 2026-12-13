@@ -91,7 +91,32 @@
   background: #3a2a4f;
 }
 
-.lead-notification-row[data-transferred="true"] .lead-notification-pill:first-child {
+.lead-notification-row[data-transferred="true"] .lead-notification-pill:first-child,
+.lead-notification-row[data-obsolete="true"] .lead-notification-pill:first-child {
   color: #d3c7dd;
   background: #292333;
+}
+
+.lead-notification-kind[data-kind="deadline_soon"] {
+  color: #ffdd9e;
+  border-color: #785638;
+  background: #392818;
+}
+
+.lead-notification-kind[data-kind="deadline_overdue"] {
+  color: #ffc0ca;
+  border-color: #824559;
+  background: #412131;
+}
+
+.lead-notification-row[data-obsolete="true"] .lead-notification-kind {
+  color: #bdb1c9;
+  border-color: #4b3b58;
+  background: transparent;
+}
+
+.lead-notification-deadline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
 }

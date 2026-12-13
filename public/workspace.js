@@ -2,6 +2,10 @@
   "use strict";
 
   let activeDialog;
+  const deadlineWarnings = [
+    [0, "Только при просрочке"], [15, "За 15 минут"], [30, "За 30 минут"],
+    [60, "За 1 час"], [120, "За 2 часа"], [240, "За 4 часа"]
+  ];
 
   function element(tag, attributes = {}, ...children) {
     const node = document.createElement(tag);
@@ -188,8 +192,78 @@
       return { render };
     }
 
+    function deadlineSection() {
+      const state = element("strong", { class: "ondo-workspace-state" });
+      const timing = hint();
+      const enabled = element("input", { type: "checkbox", name: "deadline-alert-enabled" });
+      const warning = element("select", { name: "deadline-warning-minutes" });
+      const save = button("Сохранить напоминания");
+      save.type = "submit";
+      const form = element("form", { class: "ondo-workspace-deadline" },
+        element("label", { class: "ondo-workspace-check" }, enabled, element("span", {}, "Включить напоминания")),
+        element("div", { class: "ondo-workspace-line" }, labeledField("Первое напоминание", warning), save));
+      const card = section("Напоминания о сроках",
+        "Ondo проверяет сроки примерно каждые 5 минут и уведомляет ответственного. Если ответственный не назначен, уведомление получает владелец.",
+        state, timing, form,
+        hint("Напоминания действуют для сроков с момента включения. Уже просроченные заявки видны в очереди."));
+      let savedEnabled;
+      let savedWarning;
+
+      function syncDraft() {
+        warning.disabled = !enabled.checked;
+        const warningChanged = enabled.checked && Number(warning.value) !== savedWarning;
+        save.disabled = enabled.checked === savedEnabled && !warningChanged;
+      }
+
+      function render() {
+        const nextEnabled = Boolean(current.deadline_alert_started_at);
+        const nextWarning = current.deadline_warning_minutes ?? 60;
+        if (nextEnabled !== savedEnabled || nextWarning !== savedWarning) {
+          savedEnabled = nextEnabled;
+          savedWarning = nextWarning;
+          const options = deadlineWarnings.map(([minutes, label]) => new Option(label, String(minutes)));
+          if (!deadlineWarnings.some(([minutes]) => minutes === savedWarning)) {
+            options.push(new Option(`За ${savedWarning} мин`, String(savedWarning)));
+          }
+          warning.replaceChildren(...options);
+          enabled.checked = savedEnabled;
+          warning.value = String(savedWarning);
+        }
+        state.textContent = savedEnabled ? "Включены" : "Выключены";
+        state.dataset.enabled = String(savedEnabled);
+        const interval = deadlineWarnings.find(([minutes]) => minutes === savedWarning)?.[1] || `За ${savedWarning} мин`;
+        timing.textContent = !savedEnabled ? "" : savedWarning ? `${interval} до срока и при просрочке.` : "Только при просрочке.";
+        form.hidden = !isOwner;
+        syncDraft();
+      }
+
+      enabled.addEventListener("change", syncDraft);
+      warning.addEventListener("change", syncDraft);
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (save.disabled) return;
+        const nextEnabled = enabled.checked;
+        const nextWarning = nextEnabled ? Number(warning.value) : savedWarning;
+        void mutate(async () => {
+          const settings = await rpc("set_workspace_deadline_alerts", {
+            p_enabled: nextEnabled, p_warning_minutes: nextWarning
+          });
+          if (!Number.isInteger(settings?.deadline_warning_minutes) || !Object.hasOwn(settings, "deadline_alert_started_at")) {
+            throw new Error("Invalid deadline settings");
+          }
+          current = {
+            ...current, deadline_warning_minutes: settings.deadline_warning_minutes,
+            deadline_alert_started_at: settings.deadline_alert_started_at
+          };
+        }, "Настройки напоминаний сохранены", "Не удалось сохранить напоминания. Попробуйте ещё раз.",
+        () => enabled.focus());
+      });
+      return { card, render };
+    }
+
     function settingsSection() {
       let memberRequest = 0;
+      const deadline = deadlineSection();
       const access = element("strong", { class: "ondo-workspace-state" });
       const nameInput = element("input", { required: "", maxlength: "100", autocomplete: "organization" });
       const saveName = button("Сохранить");
@@ -210,7 +284,8 @@
       controls.append(
         section("Профиль пространства", "Название видно команде в кабинете и клиентам в публичной форме.", access, nameForm),
         section("Команда и доступ", "Управляйте тем, кто может работать с заявками в этом пространстве.",
-          teamStatus, memberList, retryMembers, inviteForm, inviteHint, roles)
+          teamStatus, memberList, retryMembers, inviteForm, inviteHint, roles),
+        deadline.card
       );
 
       function render() {
@@ -220,6 +295,7 @@
         nameInput.readOnly = !isOwner;
         saveName.hidden = !isOwner;
         inviteForm.hidden = inviteHint.hidden = !isOwner;
+        deadline.render();
       }
 
       async function loadMembers() {

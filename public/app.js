@@ -248,7 +248,7 @@ function watchLeadList(workspaceId) {
   }, (event) => {
     if (workspace?.id !== workspaceId || document.hidden) return;
     void loadUnreadNotifications();
-    if (selected && event.new?.lead_id === selected.id) void loadLeadDelivery(selected);
+    if (selected && event.new?.lead_id === selected.id && event.new?.notice_kind === "assignment") void loadLeadDelivery(selected);
   }).subscribe();
 }
 
@@ -678,7 +678,7 @@ async function loadLeadDelivery(lead) {
   panel.hidden = true;
   if (!lead.assignee_id || !user || !workspace) return;
   const { data, error } = await client.from("lead_notifications").select("recipient_name,created_at,read_at")
-    .eq("workspace_id", workspace.id).eq("lead_id", lead.id).is("superseded_at", null).maybeSingle();
+    .eq("workspace_id", workspace.id).eq("lead_id", lead.id).eq("notice_kind", "assignment").is("superseded_at", null).maybeSingle();
   if (generation !== deliveryGeneration || selected?.id !== lead.id) return;
   if (!data && !error) return;
   message.textContent = error ? "Статус доставки не загрузился." : [
