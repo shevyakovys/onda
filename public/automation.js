@@ -90,6 +90,8 @@
     let listGeneration = 0;
     let previewVersion = 0;
     let previewAnswerFields = [];
+    let draft = null;
+    let previewLeads = [];
 
     const heading = element("h2", { id: "automation-title" }, "Автоматизация");
     const dismissal = element("button", { class: "close", type: "button", "aria-label": "Закрыть", autofocus: "" }, "×");
@@ -120,12 +122,20 @@
     const previewAnswerHint = element("p", { class: "auto-caption", hidden: "" }, "Выберите тему формы, чтобы проверить правило по ответам.");
     const previewButton = element("button", { class: "button subtle", type: "submit" }, "Проверить правила");
     const previewResult = element("div", { class: "auto-preview-result", role: "status", hidden: "" });
+    const previewLead = select("lead", "Заполнить вручную", []);
+    const previewLeadField = field("Взять за основу недавнюю заявку", previewLead);
+    previewLeadField.hidden = true;
+    const previewCaption = element("p", { class: "auto-caption" }, "Выберите пример. Ondo проверит правила без создания заявки.");
     const previewForm = element("form", { class: "stack" },
-      element("p", { class: "auto-caption" }, "Ondo применит к примеру сохранённые правила и покажет результат без создания заявки."),
+      previewCaption, previewLeadField,
       element("div", { class: "fields" }, field("Канал", previewSource), field("Тема формы", previewTopic),
         field("Текст обращения", previewMessage, true)), previewAnswerHint, previewAnswers, previewButton, previewResult);
     const preview = element("details", { class: "auto-preview" },
       element("summary", {}, "Предпросмотр обработки"), previewForm);
+    const draftHeading = element("h3", { id: "automation-draft-title", tabindex: "-1" }, "Проверка черновика");
+    const draftBack = button("Вернуться к редактированию", "subtle", closeDraftPreview);
+    const draftPane = element("section", { class: "auto-draft-preview", "aria-labelledby": draftHeading.id, hidden: "" },
+      draftHeading, draftBack);
 
     const overview = element("section", { class: "auto-overview", "aria-label": "Правила обработки" },
       element("p", { class: "auto-copy" }, "При поступлении заявки Ondo проверяет канал, тему формы, описание и ответы на вопросы. Срабатывает первое подходящее правило."),
@@ -158,6 +168,7 @@
     const validation = element("p", { class: "error", role: "alert", tabindex: "-1", hidden: "" });
     const save = element("button", { class: "button primary", type: "submit" }, "Сохранить правило");
     const cancel = button("Назад к списку", "subtle", () => showOverview());
+    const testDraft = button("Проверить черновик", "subtle", openDraftPreview);
     const form = element("form", { class: "stack auto-editor", "aria-labelledby": editorHeading.id, hidden: "" },
       editorHeading,
       element("div", { class: "fields" }, field("Название правила", name), field("Приоритет (1–1000)", priority)),
@@ -171,9 +182,9 @@
           field("Получатель уведомления в Ondo", assignee, true),
           element("div", { class: "wide" }, assigneeHint), ownerField, field("Начальный статус", status),
           field("Срок с момента поступления, часов", due), field("Следующий шаг", next, true))),
-      validation, element("div", { class: "auto-buttons" }, cancel, save));
+      validation, element("div", { class: "auto-buttons" }, cancel, testDraft, save));
 
-    const dialog = element("dialog", { class: "dialog drawer auto-dialog", "aria-labelledby": heading.id }, header, overview, form);
+    const dialog = element("dialog", { class: "dialog drawer auto-dialog", "aria-labelledby": heading.id }, header, overview, form, draftPane);
     activeDialog = dialog;
     dismissal.addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", () => {
@@ -244,8 +255,7 @@
     }
 
     function renderPreviewAnswers() {
-      ++previewVersion;
-      previewResult.hidden = true;
+      invalidatePreview();
       const onSite = previewSource.value === "Сайт";
       const selectedTopic = onSite ? topics.find(topic => topic.id === previewTopic.value) : undefined;
       const questions = selectedTopic?.questions || [];
@@ -261,6 +271,49 @@
         ? "У этой темы нет дополнительных вопросов."
         : "Выберите тему формы, чтобы проверить правило по ответам.";
     }
+
+    function invalidatePreview() {
+      ++previewVersion;
+      previewButton.disabled = false;
+      previewResult.hidden = true;
+    }
+
+    function applySample({ source: channel, intake_topic_id: topicId, request, intake_answers: answers = [] }) {
+      previewSource.value = channel || "Сайт";
+      previewTopic.value = topicNames.has(topicId) ? topicId : "";
+      syncTopic(previewSource.value, previewTopic);
+      renderPreviewAnswers();
+      previewMessage.value = request || "";
+      const byLabel = new Map(answers.map(answer => [answer.label, answer.value]));
+      const questions = topics.find(item => item.id === previewTopic.value)?.questions || [];
+      questions.forEach((question, index) => {
+        previewAnswerFields[index].value = byLabel.get(question.label) ?? "";
+      });
+    }
+
+    async function loadPreviewLeads() {
+      try {
+        const { data, error } = await client.from("leads")
+          .select("id,name,source,intake_topic_id,request,intake_answers")
+          .eq("workspace_id", workspace.id).eq("is_test", false).order("created_at", { ascending: false }).range(0, 11);
+        if (error || !dialog.open || !Array.isArray(data)) return;
+        previewLeads = data;
+        const selected = previewLead.value;
+        previewLead.replaceChildren(new Option("Заполнить вручную", ""),
+          ...data.map(lead => new Option(`${lead.name} · ${lead.source} · ${lead.request.slice(0, 56)}`, lead.id)));
+        previewLead.value = data.some(lead => lead.id === selected) ? selected : "";
+        previewLeadField.hidden = !data.length;
+      } catch {
+        // The example can still be filled in manually.
+      }
+    }
+
+    preview.addEventListener("toggle", () => { if (preview.open) void loadPreviewLeads(); });
+    previewLead.addEventListener("change", () => {
+      const selected = previewLeads.find(lead => lead.id === previewLead.value);
+      if (selected) applySample(selected);
+      else invalidatePreview();
+    });
 
     syncTopic(previewSource.value, previewTopic);
     renderPreviewAnswers();
@@ -283,42 +336,111 @@
       if (!assignee.value && editing?.assignee_id) owner.value = "";
       syncAssignee();
     });
-    previewForm.addEventListener("input", () => {
-      ++previewVersion;
-      previewResult.hidden = true;
+    previewForm.addEventListener("input", event => {
+      if (event.target !== previewLead) invalidatePreview();
     });
     previewForm.addEventListener("submit", async event => {
       event.preventDefault();
       if (previewButton.disabled) return;
       const version = previewVersion;
+      const sampleDraft = draft;
       previewButton.disabled = true;
       previewResult.hidden = true;
       const request = previewMessage.value.trim();
       const answers = previewAnswerFields.map(answer => answer.value.trim());
       try {
-        const { data: result, error } = await client.rpc("preview_workflow_rule", {
+        const { data: result, error } = await client.rpc("compare_workflow_rules", {
           p_workspace_id: workspace.id, p_source: previewSource.value, p_request: request,
-          p_topic_id: previewTopic.value || null, p_answers: answers
+          p_topic_id: previewTopic.value || null, p_answers: answers,
+          p_draft: sampleDraft, p_rule_id: sampleDraft ? editing?.id ?? null : null
         });
-        if (error) throw error;
         if (!dialog.open || version !== previewVersion) return;
-        const matchingAnswer = result?.matched_answer;
-        const matchingQuestion = topics.find(topic => topic.id === previewTopic.value)?.questions?.[result?.matched_answer_index]?.label;
-        previewResult.replaceChildren(result
-          ? element("div", {}, element("strong", {}, result.name),
-            element("p", { class: "auto-caption" }, `Первое совпадение, приоритет ${result.priority}`), ruleFacts(result, topicNames, recipients),
-            matchingAnswer ? element("div", { class: "auto-preview-match" },
-              element("strong", {}, matchingQuestion || "Совпавший ответ"), element("p", {}, matchingAnswer)) : "")
-          : document.createTextNode("Подходящего правила нет. Заявка поступит со статусом «Новая»."));
+        if (error || !Array.isArray(result?.current) || (sampleDraft && !Array.isArray(result.proposed))) {
+          throw error ?? new Error("Preview unavailable");
+        }
+        if (sampleDraft) {
+          const change = routeSignature(result.current[0]) === routeSignature(result.proposed[0])
+            ? "Маршрут для этой заявки сохранится." : "Маршрут для этой заявки изменится.";
+          previewResult.replaceChildren(element("p", { class: "auto-preview-change" }, change),
+            element("div", { class: "auto-preview-compare" }, renderRoute("Сейчас", result.current, result.current_has_more),
+              renderRoute("После сохранения", result.proposed, result.proposed_has_more)));
+        } else {
+          previewResult.replaceChildren(renderRoute("Сохранённые правила", result.current, result.current_has_more));
+        }
         previewResult.hidden = false;
       } catch {
         if (!dialog.open || version !== previewVersion) return;
         previewResult.textContent = "Предпросмотр не загрузился. Повторите проверку.";
         previewResult.hidden = false;
       } finally {
-        previewButton.disabled = false;
+        if (version === previewVersion) previewButton.disabled = false;
       }
     });
+
+    function routeSignature(rule) {
+      if (!rule) return null;
+      return JSON.stringify([rule.id, rule.name, rule.assignee_id, recipients.get(rule.assignee_id) || rule.assign_owner,
+        rule.assign_status, rule.due_hours, rule.next_step]);
+    }
+
+    function renderRoute(label, matches, hasMore) {
+      const route = element("section", { class: "auto-preview-route" }, element("h4", {}, label));
+      const [winner, ...others] = matches;
+      if (!winner) {
+        route.append(element("p", { class: "auto-caption" }, "Подходящего правила нет. Заявка поступит со статусом «Новая»."));
+        return route;
+      }
+      const ruleLabel = rule => rule.is_draft ? `${rule.name} · черновик` : rule.name;
+      const question = topics.find(item => item.id === previewTopic.value)?.questions?.[winner.matched_answer_index]?.label;
+      route.append(element("strong", {}, ruleLabel(winner)),
+        element("p", { class: "auto-caption" }, `Первое совпадение · приоритет ${winner.priority}`),
+        ruleFacts(winner, topicNames, recipients));
+      if (winner.matched_answer) {
+        route.append(element("div", { class: "auto-preview-match" },
+          element("strong", {}, question || "Совпавший ответ"), element("p", {}, winner.matched_answer)));
+      }
+      if (others.length) {
+        route.append(element("p", { class: "auto-preview-others" }, "Другие совпадения · не применятся"),
+        element("ol", { class: "auto-preview-rank", start: "2" }, ...others.map(rule =>
+          element("li", {}, element("span", {}, ruleLabel(rule)), element("small", {}, `Приоритет ${rule.priority}`)))));
+        if (hasMore) route.append(element("p", { class: "auto-caption" }, "Показаны первые 10 совпадений."));
+      }
+      return route;
+    }
+
+    function openDraftPreview() {
+      if (!isOwner || saving || !form.reportValidity()) return;
+      const fields = readEditor();
+      if (!fields) return;
+      draft = fields;
+      previewLead.value = "";
+      const includesAnswers = Boolean(fields.answer_keyword);
+      const sampleTopicId = fields.intake_topic_id || (includesAnswers ? topics.find(item => item.questions?.length)?.id : null);
+      const questionLabel = fields.answer_question || topics.find(item => item.id === sampleTopicId)?.questions?.[0]?.label;
+      applySample({ source: fields.source, intake_topic_id: sampleTopicId, request: fields.keyword,
+        intake_answers: questionLabel && includesAnswers ? [{ label: questionLabel, value: fields.answer_keyword }] : [] });
+      previewCaption.textContent = editing?.enabled === false
+        ? "При сохранении правило останется на паузе. Пример заявки можно изменить."
+        : "Измените пример, чтобы сравнить маршрут до и после сохранения правила.";
+      previewButton.textContent = "Сравнить маршруты";
+      draftPane.insertBefore(previewForm, draftBack);
+      form.hidden = true;
+      draftPane.hidden = false;
+      dialog.scrollTop = 0;
+      draftHeading.focus();
+      void loadPreviewLeads();
+    }
+
+    function closeDraftPreview() {
+      draft = null;
+      invalidatePreview();
+      previewCaption.textContent = "Выберите пример. Ondo проверит правила без создания заявки.";
+      previewButton.textContent = "Проверить правила";
+      preview.append(previewForm);
+      draftPane.hidden = true;
+      form.hidden = false;
+      testDraft.focus();
+    }
 
     function openEditor(rule, trigger, preset = {}) {
       editing = rule;
@@ -379,6 +501,7 @@
 
     async function loadRules(successMessage = "") {
       const generation = ++listGeneration;
+      invalidatePreview();
       setNotice("Загружаем правила…");
       retry.hidden = true;
       add.disabled = true;
@@ -438,9 +561,7 @@
       }
     }
 
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      if (!isOwner || saving) return;
+    function readEditor() {
       const values = new FormData(form);
       const value = key => String(values.get(key) || "").trim();
       const assigneeId = recipientsReady ? value("assignee_id") || null : editing?.assignee_id || null;
@@ -470,6 +591,15 @@
         owner.focus();
         return;
       }
+      setValidation("");
+      return fields;
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!isOwner || saving) return;
+      const fields = readEditor();
+      if (!fields) return;
 
       saving = true;
       form.inert = true;

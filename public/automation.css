@@ -111,8 +111,29 @@
 .auto-preview-match { margin-top: 10px; padding: 8px 10px; border-left: 2px solid #a48ddc; background: #211a2d; }
 .auto-preview-match strong { color: #dbccfa; font-size: .79rem; }
 .auto-preview-match p { margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.auto-draft-preview { display: grid; gap: 14px; }
+.auto-draft-preview h3 { font-size: 1.25rem; }
+.auto-draft-preview > .button { justify-self: start; }
+.auto-preview-change { margin-bottom: 10px; color: #e2d4ff; font-weight: 640; }
+.auto-preview-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.auto-preview-route {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid #463951;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.auto-preview-route h4 { margin-bottom: 2px; color: #d3bdf7; font-size: .79rem; }
+.auto-preview-route .auto-facts { margin-top: 4px; }
+.auto-preview-compare .auto-facts { grid-template-columns: 1fr; gap: 5px; }
+.auto-preview-others { margin-top: 8px; color: #d3bdf7; font-size: .76rem; }
+.auto-preview-rank { display: grid; gap: 5px; margin: 0; padding-inline-start: 1.45em; font-size: .8rem; }
+.auto-preview-rank small { display: block; color: var(--muted); font-size: .75rem; }
 
 @media (max-width: 480px) {
-  .auto-facts { grid-template-columns: 1fr; }
+  .auto-facts, .auto-preview-compare { grid-template-columns: 1fr; }
   .auto-toolbar { align-items: start; flex-direction: column; }
 }
