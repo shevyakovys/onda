@@ -139,10 +139,10 @@ function renderLaunchOverview(attentionCount) {
   $("attention-start").hidden = !launched || !attentionCount;
   $("public-form-start").hidden = !launched || Boolean(attentionCount);
   if (!launched) {
-    $("launch-overview-title").textContent = "Запустите приём заявок на смету";
+    $("launch-overview-title").textContent = "Запустите приём заявок";
     $("launch-overview-text").textContent = isOwner
-      ? "Выберите получателя, отправьте пробную заявку и получите ссылку для клиентов."
-      : "Владелец пространства запускает форму. Входящие и уведомления доступны всей команде по её правам.";
+      ? "Выберите форму, Telegram или Gmail и проверьте, как обрабатывается первая заявка."
+      : "Владелец пространства подключает каналы. Входящие и уведомления доступны команде по её правам.";
     return;
   }
   $("launch-overview-title").textContent = attentionCount ? "Есть заявки, требующие внимания"
@@ -307,6 +307,7 @@ async function loadWorkspaces(preferredId) {
     window.OndoIntakeSetup?.close();
     window.OndoWorkflowLibrary?.close();
     window.OndoQuoteLaunch?.close();
+    window.OndoChannelLaunch?.close();
     window.OndoLeadNotifications?.close();
     showUnread(0);
     watchLeadList(workspace?.id);
@@ -643,7 +644,14 @@ function openQuoteLaunch() {
   if (!user || workspace?.owner_id !== user.id) return;
   window.OndoQuoteLaunch?.open({ client, workspace, user, notify, refresh: loadWorkspaces,
     openNotifications, openLead: openLeadById, openRules: openAutomation,
+    openChannel: window.OndoChannelLaunch ? openLaunchChannel : undefined,
     openSettings: () => openWorkspacePanel("settings") });
+}
+
+function openLaunchChannel(channel) {
+  if (!user || workspace?.owner_id !== user.id) return;
+  window.OndoChannelLaunch?.open({ client, workspace, user, channel, notify, back: openQuoteLaunch,
+    openLead: openLeadById, openRules: openAutomation, openChannels });
 }
 
 function openAutomation() {

@@ -42,12 +42,12 @@
     activeDialog?.close();
   }
 
-  function open({ client, workspace, user, refresh, notify = () => {}, openNotifications, openLead, openSettings, openRules }) {
+  function open({ client, workspace, user, refresh, notify = () => {}, openNotifications, openLead, openSettings, openRules, openChannel }) {
     if (!client || !workspace?.id || !user?.id) return;
     close();
 
     const owner = workspace.owner_id === user.id;
-    const heading = element("h2", { id: "quote-launch-title" }, "Запустить приём заявок");
+    const heading = element("h2", { id: "quote-launch-title" }, "Мастер запуска");
     const dismiss = button("Закрыть", "subtle", close);
     dismiss.setAttribute("autofocus", "");
     const labels = ["Получатель", "Пробная доставка", "Ссылка для клиентов"];
@@ -70,7 +70,7 @@
     let memberError = false;
     let recipient = user.id;
     let status;
-    let stage = "loading";
+    let stage = typeof openChannel === "function" ? "channels" : "loading";
     let busy = false;
     let formPaused = workspace.form_enabled === false;
     let attempt;
@@ -107,6 +107,8 @@
         stepTitle = renderTitle("Настройка доступна владельцу пространства");
         pane.append(element("p", { class: "quote-launch-hint" }, "Пробные и рабочие заявки, назначенные вам, появятся в уведомлениях Ondo."));
         actions.append(go("Открыть уведомления", openNotifications));
+      } else if (stage === "channels") {
+        stepTitle = renderChannels();
       } else if (stage === "loading") {
         pane.append(element("p", { class: "quote-launch-hint" }, "Загружаем состояние запуска…"));
       } else if (stage === "failed") {
@@ -120,12 +122,47 @@
         stepTitle = renderPublished();
       }
 
+      if (owner && stage !== "channels" && typeof openChannel === "function") {
+        const back = button("Все каналы", "subtle", () => {
+          stage = "channels";
+          showNotice();
+          render(true);
+        });
+        back.disabled = busy || stage === "loading";
+        actions.append(back);
+      }
+
       if (focus) stepTitle?.focus();
     }
 
     function renderTitle(label) {
       const title = element("h3", { tabindex: "-1" }, label);
       pane.append(title);
+      return title;
+    }
+
+    function renderChannels() {
+      const title = renderTitle("Откуда будут приходить заявки?");
+      const cards = element("div", { class: "quote-launch-channels" });
+      for (const [label, description, glyph, channel] of [
+        ["Форма на сайте", "Запустите готовый сценарий для заявок на смету.", "↗", "site"],
+        ["Telegram", "Подключите бота и проверьте сообщение из личного чата.", "➤", "telegram"],
+        ["Gmail", "Подключите ярлык и проверьте письмо из почты.", "✉", "email"]
+      ]) {
+        const card = element("button", { class: "quote-launch-channel", type: "button" },
+          element("span", { "aria-hidden": "true", class: "quote-launch-channel-icon" }, glyph),
+          element("span", {}, element("strong", {}, label), element("small", {}, description)),
+          element("span", { "aria-hidden": "true" }, "→"));
+        card.addEventListener("click", () => {
+          if (channel === "site") void load();
+          else {
+            close();
+            openChannel(channel);
+          }
+        });
+        cards.append(card);
+      }
+      pane.append(cards);
       return title;
     }
 
@@ -319,7 +356,7 @@
     render();
     document.body.append(dialog);
     dialog.showModal();
-    if (owner) void load();
+    if (owner && stage === "loading") void load();
   }
 
   window.OndoQuoteLaunch = { open, close };

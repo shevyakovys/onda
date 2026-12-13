@@ -10,6 +10,7 @@
     telegram_webhook_in_use: "У бота уже настроен приём сообщений в другом сервисе. Подключите отдельного бота для Ondo.",
     telegram_bot_in_use: "Этот бот уже используется. Для переподключения введите токен того же бота.",
     telegram_unavailable: "Telegram временно недоступен. Попробуйте ещё раз.",
+    email_already_connected: "Gmail уже подключён. Обновите статус, чтобы продолжить с текущим ключом.",
     connection_busy: "Подключение уже меняется. Обновите статус и попробуйте снова.",
     not_connected: "Канал ещё не подключён. Обновите статус и проверьте настройки."
   };
@@ -69,11 +70,30 @@
     activeDialog?.close();
   }
 
+  async function call({ client, workspace, signal }, action, params = {}) {
+    const config = window.ONDO_CONFIG;
+    if (!config?.url || !config.key) throw new Error("request_failed");
+    const { data, error } = await client.auth.getSession();
+    const credential = data?.session?.access_token;
+    if (error || !credential) throw new Error("unauthorized");
+    const response = await fetch(new URL("/functions/v1/ondo-channels", config.url), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${credential}`, apikey: config.key, "Content-Type": "application/json" },
+      body: JSON.stringify({ action, workspace_id: workspace.id, ...params }),
+      signal
+    });
+    const result = await response.json();
+    if (!response.ok || result?.error) {
+      const code = result?.code || result?.error?.code || result?.error;
+      throw new Error(typeof code === "string" ? code : "request_failed");
+    }
+    return result;
+  }
+
   function open({ client, workspace, user, notify = () => {} }) {
     const config = window.ONDO_CONFIG;
     if (!client || !workspace?.id || !user?.id || !config?.url || !config.key) return;
     close();
-    const url = new URL("/functions/v1/ondo-channels", config.url);
     const owner = workspace.owner_id === user.id;
     const abort = new AbortController();
     let channels;
@@ -196,24 +216,6 @@
       }
     }
 
-    async function call(action, params) {
-      const { data, error } = await client.auth.getSession();
-      const credential = data?.session?.access_token;
-      if (error || !credential) throw new Error("unauthorized");
-      const response = await fetch(url, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${credential}`, apikey: config.key, "Content-Type": "application/json" },
-        body: JSON.stringify({ action, workspace_id: workspace.id, ...params }),
-        signal: abort.signal
-      });
-      const result = await response.json();
-      if (!response.ok || result?.error) {
-        const code = result?.code || result?.error?.code || result?.error;
-        throw new Error(typeof code === "string" ? code : "request_failed");
-      }
-      return result;
-    }
-
     function show(text, danger = false) {
       notice.hidden = !text;
       notice.textContent = text;
@@ -226,7 +228,7 @@
       show(action === "status" ? "Проверяем состояние каналов…" : "Сохраняем подключение…");
       render();
       try {
-        const result = await call(action, params);
+        const result = await call({ client, workspace, signal: abort.signal }, action, params);
         if (!dialog.open) return;
         if (!result?.channels || typeof result.channels !== "object") throw new Error("request_failed");
         channels = result.channels;
@@ -283,5 +285,5 @@
     void run("status", {});
   }
 
-  window.OndoChannels = { open, close };
+  window.OndoChannels = { open, close, call, errors };
 })();

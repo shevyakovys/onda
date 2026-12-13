@@ -12,18 +12,20 @@
   <link rel="stylesheet" href="channels.css">
   <link rel="stylesheet" href="intake-setup.css">
   <link rel="stylesheet" href="workflow-library.css">
-  <link rel="stylesheet" href="quote-launch.css">
+  <link rel="stylesheet" href="quote-launch.css?v=channel-launch">
+  <link rel="stylesheet" href="channel-launch.css">
   <link rel="stylesheet" href="lead-notifications.css">
   <script defer src="config.js"></script>
   <script defer src="vendor/supabase.js"></script>
   <script defer src="workspace.js?v=split-views"></script>
   <script defer src="automation.js?v=quote-launch"></script>
-  <script defer src="channels.js"></script>
+  <script defer src="channels.js?v=channel-launch"></script>
   <script defer src="intake-setup.js?v=choice-intake"></script>
   <script defer src="workflow-library.js?v=choice-intake"></script>
-  <script defer src="quote-launch.js"></script>
+  <script defer src="quote-launch.js?v=channel-launch"></script>
+  <script defer src="channel-launch.js"></script>
   <script defer src="lead-notifications.js"></script>
-  <script defer src="app.js?v=quote-launch"></script>
+  <script defer src="app.js?v=channel-launch"></script>
 </head>
 <body>
   <p id="app-loading" class="app-loading" role="status">Открываем Ondo…</p>
@@ -87,8 +89,8 @@
 
           <section class="launch-overview" aria-labelledby="launch-overview-title">
             <div class="launch-overview-copy">
-              <h2 id="launch-overview-title">Запустите приём заявок на смету</h2>
-              <p id="launch-overview-text">Выберите получателя, отправьте пробную заявку и получите ссылку для клиентов.</p>
+              <h2 id="launch-overview-title">Запустите приём заявок</h2>
+              <p id="launch-overview-text">Выберите форму, Telegram или Gmail и проверьте, как обрабатывается первая заявка.</p>
             </div>
             <button type="button" class="button primary" id="quote-launch-start" aria-haspopup="dialog">Запустить приём заявок <span aria-hidden="true">↗</span></button>
             <button type="button" class="button primary" id="attention-start" hidden>Открыть заявки</button>

@@ -76,7 +76,14 @@ Deno.serve(async (request: Request) => {
 
     if (data.action === "setup_email") {
       const secret = newSecret();
-      await rpc("ondo_channel_configure", { ...owner, p_channel: "email", p_key_hash: await secretHash(secret) });
+      const emailCredentials = { ...owner, p_key_hash: await secretHash(secret) };
+      if (data.only_if_missing === true) {
+        if (!await rpc("ondo_email_channel_create", emailCredentials)) {
+          throw new RequestError(409, "email_already_connected");
+        }
+      } else {
+        await rpc("ondo_channel_configure", { ...emailCredentials, p_channel: "email" });
+      }
       return json({ endpoint: intakeUrl("email", owner.p_workspace_id), secret, channels: {
         ...channels, email: { last_received_at: null, received_count: 0, ...channels.email, enabled: true }
       } }, 200, headers);

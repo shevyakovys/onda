@@ -1,0 +1,41 @@
+.channel-launch {
+  width: min(690px, calc(100% - 24px));
+  overflow: auto;
+}
+.channel-launch-pane, .channel-launch-gmail-content { min-width: 0; }
+.channel-launch-form, .channel-launch-field, .channel-launch-field label, .channel-launch-gmail-content {
+  display: grid;
+  gap: 7px;
+}
+.channel-launch-form, .channel-launch-field {
+  padding: 11px;
+  border: 1px solid #4d3e61;
+  border-radius: 9px;
+  background: #221b2c;
+}
+.channel-launch-form p { margin-bottom: 4px; }
+.channel-launch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.channel-launch-field :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  font-weight: normal;
+}
+.channel-launch-field textarea { resize: vertical; }
+.channel-launch-wait {
+  padding: 8px 10px;
+  border-inline-start: 2px solid #a68ae0;
+  border-radius: 4px;
+  color: #e4d3fa;
+  background: #272034;
+  font-size: .83rem;
+  overflow-wrap: anywhere;
+}
+.channel-launch-gmail-content { margin: 8px 0 2px; }
+.channel-launch-gmail .channel-launch-field { padding: 8px; }
+@media (max-width: 420px) {
+  .channel-launch .button { min-height: 41px; }
+}

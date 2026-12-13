@@ -73,6 +73,19 @@
 .quote-launch-actions { margin-top: 12px; }
 .quote-launch-notice { margin-top: 8px; color: #d7c6f4; font-size: .84rem; }
 .quote-launch-notice[data-kind="error"] { color: var(--danger); }
+.quote-launch-channels { display: grid; gap: 7px; }
+.quote-launch-channel {
+  display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center;
+  gap: 9px; padding: 11px; border: 1px solid #4d3e61; border-radius: 9px;
+  background: #221b2c; color: #f1e8f9; text-align: left; cursor: pointer;
+}
+.quote-launch-channel:hover { border-color: #9e82c3; background: #30243c; }
+.quote-launch-channel-icon {
+  display: grid; place-items: center; width: 2rem; height: 2rem;
+  border: 1px solid #685087; border-radius: 7px; color: #e4d3fa; background: #35274a;
+}
+.quote-launch-channel strong, .quote-launch-channel small { display: block; }
+.quote-launch-channel small { margin-top: 2px; color: #d0c3db; }
 
 @media (max-width: 420px) {
   .quote-launch-progress li { font-size: .69rem; }
